@@ -1,0 +1,399 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {writeFileSync,copyFileSync,utimesSync,unlinkSync,renameSync} from 'node:fs';
+import {join} from 'node:path';
+import {chromium} from 'playwright-core';
+import {project} from './helpers.mjs';
+
+async function checkTheme(page, theme) {
+  const light=theme==='light';
+  assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),light?'#f6f7f9':'#0d0e11');
+  assert.equal(await page.locator('#theme').getAttribute('aria-label'),light?'切换到夜间模式':'切换到日间模式');
+  assert.equal(await page.locator('#theme svg:visible').getAttribute('class'),light?'moon':'sun');
+}
+
+async function checkLayout(page) {
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
+    [...document.querySelectorAll('main > ul button')].every(b=>
+      b.offsetHeight>=52 && b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().right<=innerWidth)));
+}
+
+async function checkInfo(page,bottom=0) {
+  await page.locator('#info').tap();
+  const dialog=page.locator('dialog[open]');
+  await dialog.waitFor();
+  assert.ok(await page.locator('.menu').isHidden());
+  const params=dialog.locator('#params');
+  await params.filter({hasText:'文件预判'}).waitFor();
+  const note=params.locator('.source-note');
+  const text='源文件能力检测仅供参考，以实际画面和声音为准。';
+  assert.equal(await note.innerText(),text);
+  assert.ok((await params.innerText()).endsWith('\n'+text));
+  const light=await page.locator('html').getAttribute('data-theme')==='light';
+  assert.deepEqual(await note.evaluate(el=>{
+    const style=getComputedStyle(el), body=getComputedStyle(el.parentElement);
+    return [style.color,body.color,style.fontSize,style.lineHeight===body.lineHeight];
+  }),[light?'rgb(100, 109, 123)':'rgb(120, 128, 142)',light?'rgb(28, 32, 39)':'rgb(238, 241, 246)','14px',true]);
+  await dialog.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  assert.ok(await dialog.evaluate((el,bottom)=>{
+    const box=el.getBoundingClientRect();
+    const note=el.querySelector('.source-note').getBoundingClientRect();
+    const close=el.querySelector('#close').getBoundingClientRect();
+    return el.scrollWidth<=el.clientWidth && box.top>=0 && box.bottom<=innerHeight-bottom &&
+      note.top>=box.top && note.bottom<=close.top && close.height>=44 && close.bottom<=box.bottom;
+  },bottom));
+}
+
+async function checkMenu(page) {
+  const summary=page.locator('summary');
+  const menu=page.locator('.menu');
+  const video=page.locator('video');
+  const before=await video.boundingBox();
+  await summary.tap();
+  assert.equal(await menu.evaluate(el=>getComputedStyle(el).position),'absolute');
+  assert.ok((await menu.boundingBox()).width>=120);
+  assert.deepEqual(await video.boundingBox(),before);
+  await page.locator('#source-quality').tap();
+  assert.ok(await menu.isHidden());
+  await summary.tap();
+  await page.keyboard.press('Tab');
+  assert.ok(await page.locator('#info').evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  assert.ok(await menu.isHidden());
+  assert.ok(await summary.evaluate(el=>el===document.activeElement));
+  await summary.tap();
+  await checkInfo(page);
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({state:'hidden'});
+}
+
+async function checkBar(page) {
+  const quality=page.locator('#source-quality');
+  assert.equal(await quality.textContent(),'清晰度 原画');
+  assert.doesNotMatch(await page.locator('#bar').textContent(),/分辨率|码率|编码|×/);
+  assert.ok(await quality.evaluate(el=>el.tabIndex<0 && !el.querySelector('a,button,select,input,[tabindex]') &&
+    !el.closest('a,button,[role="button"]') && getComputedStyle(el).cursor!=='pointer' &&
+    el.scrollWidth<=el.clientWidth));
+  const [back,center,settings]=await Promise.all(['#back','#source-quality','summary'].map(s=>page.locator(s).boundingBox()));
+  const video=await page.locator('video').boundingBox();
+  assert.ok(back.y>=video.y+video.height && back.x+back.width<=center.x && center.x+center.width<=settings.x);
+  assert.ok(Math.abs(center.x+center.width/2-video.x-video.width/2)<1);
+  for (const box of [back,center,settings]) {
+    assert.ok(Math.abs(box.width-center.width)<1);
+    assert.equal(box.y,center.y);
+    assert.equal(box.height,44);
+  }
+}
+
+async function checkPlaybackPage(page,name,expectedWidth=page.viewportSize().width) {
+  const heading=page.getByRole('heading',{level:1,name,exact:true});
+  assert.equal(await heading.textContent(),name);
+  assert.ok(await heading.evaluate(h=>h.childElementCount===0 && h.tabIndex<0 &&
+    !h.closest('button,a,[role="button"]') && getComputedStyle(h).cursor!=='pointer' &&
+    h.scrollWidth<=h.clientWidth && h.getBoundingClientRect().bottom<=document.querySelector('video').getBoundingClientRect().top));
+  assert.ok(await page.locator('main > ul').isHidden());
+  assert.equal(await page.getByRole('button',{name,exact:true}).count(),0);
+  assert.ok(await page.locator('#empty').isHidden());
+  assert.ok(await page.getByRole('button',{name:'返回列表'}).isVisible());
+  const title=await heading.boundingBox();
+  const theme=await page.locator('#theme').boundingBox();
+  const video=await page.locator('video').boundingBox();
+  assert.equal(video.width,expectedWidth);
+  assert.ok(Math.abs(title.x+title.width/2-video.x-video.width/2)<1);
+  assert.equal(await heading.evaluate(h=>getComputedStyle(h).textAlign),'center');
+  assert.ok(title.x+title.width<=theme.x && theme.width===44 && theme.height===44);
+  await checkBar(page);
+  const bar=await page.locator('#bar').boundingBox();
+  assert.ok(bar.y+bar.height<=page.viewportSize().height+0.1);
+}
+
+async function checkDesktopLayout(page,name) {
+  const video=page.locator('video');
+  const start=await video.evaluate(v=>{window.desktopVideo=v; return v.currentTime;});
+  for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[1024,768],[960,540],[800,600],[1280,800]]){
+    await page.setViewportSize({width,height});
+    const column=Math.min(1100,width-48);
+    await checkPlaybackPage(page,name,column);
+    for(const selector of ['main','header','video','#bar']){
+      const box=await page.locator(selector).boundingBox();
+      assert.equal(box.width,column);
+      assert.equal(box.x,(width-column)/2);
+      assert.ok(box.y>=0 && box.y+box.height<=height);
+    }
+    const theme=await page.locator('#theme').boundingBox();
+    assert.equal(theme.x+theme.width,(width+column)/2);
+    const box=await video.boundingBox();
+    assert.ok(box.height>0 && box.height<=Math.min(height*0.75,720));
+    assert.ok(await video.evaluate(v=>v===desktopVideo && v.controls && getComputedStyle(v).objectFit==='contain'));
+    await page.locator('summary').click();
+    const menu=await page.locator('.menu').boundingBox();
+    assert.ok(menu.y+menu.height<=height);
+    assert.ok(await page.evaluate(()=>scrollY===0 && document.documentElement.scrollHeight<=innerHeight));
+    await page.keyboard.press('Escape');
+  }
+  assert.ok(await video.evaluate((v,t)=>v.currentTime>t && !v.paused,start));
+}
+
+async function backToList(page,name,listTitle) {
+  await page.locator('#back').tap();
+  assert.equal(await page.locator('video').count(),0);
+  assert.equal(await page.locator('h1').textContent(),listTitle);
+  assert.ok(await page.locator('main > ul').isVisible());
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),name);
+}
+
+async function checkSafeArea(page,width,height) {
+  // 人工设置非零安全区，检查长片画面、操作条及浮层末端的可用空间。
+  const cdp=await page.context().newCDPSession(page);
+  for(const landscape of [false,true]){
+    const insets=landscape?{left:50,right:50,bottom:20}:{top:60,bottom:34};
+    await page.setViewportSize(landscape?{width:height,height:width}:{width,height});
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    const video=await page.locator('video').boundingBox();
+    const bar=await page.locator('#bar').boundingBox();
+    assert.equal(video.x,insets.left??0);
+    assert.equal(video.width,landscape?height-100:width);
+    assert.ok(video.y+video.height<=bar.y);
+    if (landscape) assert.equal(video.height,width-insets.bottom);
+    else assert.ok(bar.y+bar.height<=height-insets.bottom);
+    await page.locator('summary').tap();
+    await page.waitForFunction(bottom=>{
+      const box=document.querySelector('.menu').getBoundingClientRect();
+      return box.height>=44 && box.top>=0 && box.bottom<=innerHeight-bottom;
+    },insets.bottom);
+    await checkInfo(page,insets.bottom);
+    await page.locator('#close').tap();
+    await page.locator('dialog').waitFor({state:'hidden'});
+  }
+  await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}});
+  await cdp.detach();
+  await page.setViewportSize({width,height});
+}
+
+test('双主题、双视口、根地址资源、引导、提示和桌面布局',async t=>{
+  const {video,start,stop}=project(t);
+  const root='http://127.0.0.1:18765/';
+  await start(18765);
+  const manifest=await (await fetch(root+'manifest.webmanifest')).json();
+  assert.equal(manifest.start_url,'/');
+  assert.equal(manifest.short_name,'审片');
+  assert.equal(manifest.display,'browser');
+  assert.equal(manifest.theme_color,'#0d0e11');
+  for(const n of [180,192,512]){
+    const src='/icon-'+n+'.png';
+    if(n!==180) assert.ok(manifest.icons.some(i=>i.src===src && i.sizes===n+'x'+n));
+    const response=await fetch(new URL(src,root));
+    assert.equal(response.status,200);
+    const png=Buffer.from(await response.arrayBuffer());
+    assert.equal(png.readUInt32BE(16),n);
+    assert.equal(png.readUInt32BE(20),n);
+  }
+  const browser=await chromium.launch({channel:'chrome'});
+  const errors=[];
+  try {
+    const desktop=await browser.newPage({viewport:{width:1280,height:800},colorScheme:'light'});
+    desktop.on('pageerror',e=>errors.push(e.message));
+    await desktop.addInitScript(()=>{
+      document.addEventListener('securitypolicyviolation',()=>window.cspViolation=true);
+      new MutationObserver((_,observer)=>{
+        if (!document.querySelector('link[rel="stylesheet"]')) return;
+        window.initialTheme=document.documentElement.dataset.theme;
+        observer.disconnect();
+      }).observe(document,{subtree:true,childList:true});
+    });
+    const home=await desktop.goto(root);
+    assert.match(home.headers()['content-security-policy'],/^default-src 'self';/);
+    assert.equal(await desktop.locator('script:not([src])').count(),0);
+    await checkTheme(desktop,'light');
+    assert.equal(await desktop.evaluate(()=>window.initialTheme),'light');
+    await desktop.emulateMedia({colorScheme:'dark'});
+    await desktop.locator('html[data-theme="dark"]').waitFor();
+    await checkTheme(desktop,'dark');
+    await desktop.locator('#theme').click();
+    await checkTheme(desktop,'light');
+    await desktop.reload();
+    assert.equal(await desktop.evaluate(()=>window.initialTheme),'light');
+    await checkTheme(desktop,'light');
+    assert.equal(await desktop.evaluate(()=>localStorage.getItem('review-theme')),'light');
+    assert.ok(!await desktop.evaluate(()=>window.cspViolation));
+    await desktop.locator('#empty strong').waitFor();
+    assert.match(await desktop.locator('#empty span').innerText(),/video/);
+    assert.equal(await desktop.locator('#empty span').evaluate(el=>getComputedStyle(el).color),'rgb(100, 109, 123)');
+    assert.equal(await desktop.locator('#guide').isVisible(),false);
+    assert.equal((await desktop.locator('main').boundingBox()).width,760);
+    const standalone=await browser.newPage({colorScheme:'light'});
+    await standalone.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+    await standalone.goto(root);
+    await checkTheme(standalone,'dark');
+    await standalone.locator('#theme').click();
+    await standalone.reload();
+    await checkTheme(standalone,'light');
+    await standalone.close();
+    const restricted=await browser.newPage({colorScheme:'light'});
+    await restricted.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('禁止存储','SecurityError');}}));
+    await restricted.goto(root);
+    await checkTheme(restricted,'light');
+    await restricted.locator('#theme').click();
+    await checkTheme(restricted,'dark');
+    await restricted.reload();
+    await checkTheme(restricted,'light');
+    await restricted.close();
+    const sizes=['320x180','320x240','240x320','240x240','420x180','180x320'];
+    for(const size of sizes) execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=s='+size+':r=24','-t','15','-c:v','libx264','-preset','ultrafast',join(video,size+'.mp4')],{windowsHide:true});
+    const long='中文 审片样片'.repeat(8)+'.MP4';
+    for(let i=0;i<30;i++) writeFileSync(join(video,i+'.mp4'),'');
+    copyFileSync(join(video,'320x180.mp4'),join(video,long));
+    utimesSync(join(video,long),new Date(),new Date(Date.now()+50));
+    await desktop.getByText(long).waitFor();
+    assert.equal(await desktop.locator('main > ul button').first().innerText(),long);
+    const entry=(await (await fetch(root+'api/videos')).json())[0];
+    const stream=root+'media/'+entry.id+'/'+entry.version;
+    const response=await fetch(stream);
+    const reader=response.body.getReader();
+    await reader.read();
+    await reader.cancel();
+    assert.equal((await fetch(stream,{method:'HEAD'})).status,200);
+    await desktop.keyboard.press('Tab');
+    assert.ok(await desktop.locator('#theme').evaluate(el=>el===document.activeElement));
+    await desktop.keyboard.press('Tab');
+    assert.equal(await desktop.evaluate(()=>document.activeElement.textContent),long);
+    assert.equal(await desktop.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'solid');
+    await desktop.keyboard.press('Enter');
+    await desktop.waitForFunction(()=>document.querySelector('video[controls]')?.currentTime>0);
+    await checkDesktopLayout(desktop,long);
+    await desktop.locator('video').evaluate(v=>{ window.original=v; v.pause(); v.currentTime=5; });
+    await desktop.waitForFunction(()=>!original.seeking);
+    await desktop.locator('h1').dblclick();
+    await desktop.locator('[aria-current]').evaluate(b=>b.click());
+    const refreshed=desktop.waitForResponse(r=>r.url()===root+'api/videos');
+    await desktop.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await refreshed;
+    assert.ok(await desktop.evaluate(()=>document.querySelector('video')===original &&
+      original.paused && Math.abs(original.currentTime-5)<0.05));
+    await desktop.locator('#back').click();
+    await desktop.getByRole('button',{name:'180x320.mp4',exact:true}).click();
+    await desktop.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
+    await checkDesktopLayout(desktop,'180x320.mp4');
+    await desktop.locator('video').evaluate(v=>v.requestFullscreen());
+    assert.deepEqual(await desktop.locator('video').boundingBox(),{x:0,y:0,width:1280,height:800});
+    await desktop.evaluate(()=>document.exitFullscreen());
+    await desktop.locator('#back').click();
+    await desktop.getByRole('button',{name:long,exact:true}).click();
+    await desktop.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
+    for(const colorScheme of ['light','dark']) for(const [width,height,os] of [[420,933,'Android'],[440,956,'iPhone']]){
+      const p=await browser.newPage({colorScheme,viewport:{width,height},deviceScaleFactor:3,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 ('+os+') AppleWebKit/537.36 Mobile Safari/537.36'});
+      p.setDefaultTimeout(8000);
+      p.on('pageerror',e=>errors.push(e.message));
+      p.on('request',r=>{if(!r.url().startsWith(root)) errors.push(r.url())});
+      await p.goto(root);
+      await checkTheme(p,colorScheme);
+      assert.match(await p.locator('#guide').innerText(),os==='iPhone'?/Safari/:/添加到手机.*添加到主屏幕.*Edge/);
+      const close=p.locator('#guide button');
+      assert.ok((await close.boundingBox()).height>=44);
+      await close.tap();
+      await p.reload();
+      assert.equal(await p.evaluate(()=>localStorage.getItem('a2hs-tip')),'1');
+      assert.ok(await p.locator('#guide').isHidden());
+      await p.getByText(long).waitFor();
+      const listTitle=await p.locator('h1').textContent();
+      assert.ok(listTitle.trim());
+      await checkLayout(p);
+      assert.ok((await p.getByText(long).boundingBox()).height>52);
+      await p.setViewportSize({width:height,height:width});
+      await checkLayout(p);
+      await p.setViewportSize({width,height});
+      await p.getByRole('button',{name:long,exact:true}).tap();
+      await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
+      await checkPlaybackPage(p,long);
+      await backToList(p,long,listTitle);
+      const last=p.locator('main > ul button').last();
+      await last.scrollIntoViewIfNeeded();
+      const box=await last.boundingBox();
+      assert.ok(box.y+box.height<=height);
+      await p.evaluate(()=>{
+        window.notices=[];
+        const node=document.querySelector('#notice');
+        new MutationObserver(()=>notices.push(node.textContent)).observe(node,{childList:true});
+      });
+      for(const size of sizes){
+        const name=size+'.mp4';
+        await p.getByRole('button',{name,exact:true}).tap();
+        await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0.2);
+        await checkPlaybackPage(p,name);
+        const dims=await p.locator('video').boundingBox();
+        const [w,h]=size.split('x').map(Number);
+        console.log(os,colorScheme,size,dims);
+        assert.ok(Math.abs(dims.height-width*h/w)<1 && dims.width===width);
+        assert.ok(dims.y>=0 && dims.y+dims.height<=height);
+        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && getComputedStyle(document.querySelector('video')).objectFit==='contain'));
+        assert.equal(await p.locator('video').evaluate(v=>getComputedStyle(v).backgroundColor),'rgb(0, 0, 0)');
+        if(size==='320x180') await checkMenu(p);
+        await p.setViewportSize({width:height,height:width});
+        assert.deepEqual(await p.locator('video').boundingBox(),{x:0,y:0,width:height,height:width});
+        assert.ok(await p.locator('main > ul').isHidden());
+        assert.ok(await p.locator('#theme').isHidden());
+        await checkBar(p);
+        assert.ok(await p.locator('video').evaluate(v=>getComputedStyle(v).objectFit==='contain' && getComputedStyle(v).backgroundColor==='rgb(0, 0, 0)'));
+        if(size!==sizes.at(-1)) await backToList(p,name,listTitle);
+        await p.setViewportSize({width,height});
+      }
+      assert.ok(await p.evaluate(()=>notices.includes('正在加载…')));
+      const before=await p.evaluate(()=>{
+        window.sample=document.querySelector('video');
+        window.selected=document.querySelector('[aria-current]');
+        window.interruptions=[];
+        for(const event of ['pause','loadstart','emptied','seeking'])
+          sample.addEventListener(event,()=>interruptions.push(event));
+        return sample.currentTime;
+      });
+      await p.locator('h1').tap();
+      await p.locator('#source-quality').tap();
+      await p.evaluate(()=>selected.click());
+      await p.setViewportSize({width:height,height:width});
+      await p.locator('h1').waitFor({state:'hidden'});
+      assert.ok(await p.locator('main > ul').isHidden());
+      assert.equal((await p.locator('video').boundingBox()).height,width);
+      await p.evaluate(()=>sample.dispatchEvent(new Event('waiting')));
+      assert.equal(await p.locator('#notice').innerText(),'缓冲中…');
+      assert.equal(await p.locator('#notice').getAttribute('data-tone'),'info');
+      assert.equal(await p.locator('#notice').evaluate(el=>getComputedStyle(el).backgroundColor),
+        colorScheme==='light'?'rgba(49, 120, 212, 0.08)':'rgba(92, 167, 255, 0.1)');
+      assert.ok((await p.locator('#notice').boundingBox()).y<20);
+      await p.evaluate(()=>sample.dispatchEvent(new Event('canplay')));
+      await p.locator('summary').tap();
+      await p.waitForFunction(()=>{
+        const box=document.querySelector('.menu').getBoundingClientRect();
+        return box.height>=44 && box.bottom<=innerHeight;
+      });
+      await p.keyboard.press('Escape');
+      await p.setViewportSize({width,height});
+      await p.locator('#theme').tap();
+      await checkTheme(p,colorScheme==='light'?'dark':'light');
+      await p.waitForResponse(r=>r.url()===root+'api/videos');
+      assert.ok(await p.evaluate(time=>document.querySelector('video')===sample && sample.currentTime>time && selected===document.querySelector('[aria-current]'),before));
+      assert.deepEqual(await p.evaluate(()=>interruptions),[]);
+      console.log(os,colorScheme,'标题轻触、重复选片与轮询前后进度',before,await p.evaluate(()=>sample.currentTime));
+      await checkSafeArea(p,width,height);
+      await backToList(p,sizes.at(-1)+'.mp4',listTitle);
+      await p.getByText('0.mp4',{exact:true}).tap();
+      await p.locator('#notice[data-tone="warn"]').waitFor();
+      assert.equal(await p.locator('#source-quality').textContent(),'清晰度 原画');
+      await p.context().setOffline(true);
+      await p.locator('#status[data-tone="error"]').waitFor();
+      await p.close();
+    }
+    assert.deepEqual(errors,[]);
+    renameSync(video,video+'-hold');
+    try {await desktop.getByText(/找不到 video/).waitFor({timeout:7000});}
+    finally {renameSync(video+'-hold',video);}
+    unlinkSync(join(video,long));
+    await stop();
+    await desktop.getByText(/连接中断，请检查电脑/).first().waitFor({timeout:7000});
+    await start();
+    await desktop.getByText('320x180.mp4',{exact:true}).waitFor({timeout:7000});
+  } finally {await browser.close();}
+});
+

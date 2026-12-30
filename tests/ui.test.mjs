@@ -87,6 +87,61 @@ async function checkBar(page) {
   }
 }
 
+async function checkBarPress(page,input) {
+  const cdp=input==='touch'?await page.context().newCDPSession(page):null;
+  const video=await page.locator('video').boundingBox();
+  const style=el=>{
+    const s=getComputedStyle(el.querySelector('.bar-action'));
+    return [s.backgroundColor,s.border,s.borderRadius,s.transform,s.transitionDuration];
+  };
+  const settled=el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished));
+  try {
+    const normal=await page.locator('#back').evaluate(style);
+    assert.notEqual(normal[0],'rgba(0, 0, 0, 0)');
+    assert.match(normal[1],/^1px solid/);
+    assert.equal(normal[2],'8px');
+    for (const selector of ['#back','summary']) {
+      const button=page.locator(selector);
+      const box=await button.boundingBox();
+      assert.ok(box.width>=44 && box.height>=44);
+      assert.deepEqual(await button.evaluate(style),normal);
+      const point={x:box.x+box.width/2,y:box.y+box.height/2};
+      if(cdp){
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+      } else {
+        await button.hover();
+        await button.evaluate(settled);
+        const hover=await button.evaluate(style);
+        assert.notEqual(hover[1],normal[1]);
+        assert.equal(hover[3],'none');
+        await page.mouse.down();
+      }
+      await button.evaluate(settled);
+      const pressed=await button.evaluate(style);
+      assert.notEqual(pressed[0],normal[0]);
+      assert.equal(pressed[3],'matrix(0.97, 0, 0, 0.97, 0, 0)');
+      assert.match(pressed[4],/^0\.12s/);
+      assert.deepEqual(await button.boundingBox(),box);
+      assert.deepEqual(await page.locator('video').boundingBox(),video);
+      assert.ok(await page.locator('.menu').isHidden());
+      // 取消触摸或拖出返回按钮时留在播放页，设置仅在松开时展开。
+      if(cdp){
+        await cdp.send('Input.dispatchTouchEvent',{type:selector==='#back'?'touchCancel':'touchEnd',touchPoints:[]});
+      } else {
+        if(selector==='#back') await page.mouse.move(0,0);
+        await page.mouse.up();
+        await page.mouse.move(0,0);
+      }
+      if(selector==='summary'){
+        await page.locator('.menu').waitFor();
+        await page.keyboard.press('Escape');
+      }
+      await button.evaluate(settled);
+      assert.deepEqual(await button.evaluate(style),normal);
+    }
+  } finally {await cdp?.detach();}
+}
+
 async function checkPlaybackPage(page,name,expectedWidth=page.viewportSize().width) {
   const heading=page.getByRole('heading',{level:1,name,exact:true});
   assert.equal(await heading.textContent(),name);
@@ -130,7 +185,9 @@ async function checkDesktopLayout(page,name) {
     await page.locator('summary').click();
     const menu=await page.locator('.menu').boundingBox();
     assert.ok(menu.y+menu.height<=height);
-    assert.ok(await page.evaluate(()=>scrollY===0 && document.documentElement.scrollHeight<=innerHeight));
+    // 备注随文档向下延伸，原首屏仍须容纳整个操作条和展开的菜单。
+    assert.ok(await page.evaluate(()=>scrollY===0 &&
+      document.querySelector('#notes').getBoundingClientRect().top >= document.querySelector('#bar').getBoundingClientRect().bottom));
     await page.keyboard.press('Escape');
   }
   assert.ok(await video.evaluate((v,t)=>v.currentTime>t && !v.paused,start));
@@ -263,6 +320,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
     assert.equal(await desktop.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'solid');
     await desktop.keyboard.press('Enter');
     await desktop.waitForFunction(()=>document.querySelector('video[controls]')?.currentTime>0);
+    await checkBarPress(desktop,'mouse');
     await checkDesktopLayout(desktop,long);
     await desktop.locator('video').evaluate(v=>{ window.original=v; v.pause(); v.currentTime=5; });
     await desktop.waitForFunction(()=>!original.seeking);
@@ -308,6 +366,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
       await p.getByRole('button',{name:long,exact:true}).tap();
       await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
       await checkPlaybackPage(p,long);
+      await checkBarPress(p,'touch');
       await backToList(p,long,listTitle);
       const last=p.locator('main > ul button').last();
       await last.scrollIntoViewIfNeeded();
@@ -387,7 +446,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
     }
     assert.deepEqual(errors,[]);
     renameSync(video,video+'-hold');
-    try {await desktop.getByText(/找不到 video/).waitFor({timeout:7000});}
+    try {await desktop.locator('#status').filter({hasText:/找不到 video/}).waitFor({timeout:7000});}
     finally {renameSync(video+'-hold',video);}
     unlinkSync(join(video,long));
     await stop();

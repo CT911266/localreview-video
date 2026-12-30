@@ -9,6 +9,7 @@ import { discover, preferred, privateIP, changed } from './network.mjs';
 import { probe, stopProbes } from './probe.mjs';
 import { fileURLToPath } from 'node:url';
 import { listVideos, sendVideo } from './media.mjs';
+import { handleNotes, drainNotes } from './notes.mjs';
 
 let port;
 const health = randomUUID();
@@ -24,6 +25,7 @@ const assets = new Map([
   ['/icon-512.png', ['icon-512.png', 'image/png']],
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']],
   ['/playback.js', ['playback.js','text/javascript']],
+  ['/notes.js', ['notes.js','text/javascript']],
   ['/', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
@@ -56,6 +58,9 @@ async function handle(req, res, iface) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'");
   try {
     if (!allowed(req, iface)) return reply(res, 403, '仅允许本机与同一局域网的同源访问。');
+    if (req.url.startsWith('/api/notes/')) {
+      return reply(res, 200, JSON.stringify(await handleNotes(req,res)), 'application/json');
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
       return reply(res, 405, '只允许读取。');
@@ -191,7 +196,7 @@ async function start() {
   const lines = ['本机 HTTP 身份检查通过（手机连通性需另测）。','候选物理网卡 '+(choices.join(' / ') || '无'),
     ...addresses.map(i=>i.name+'  http://'+i.address+':'+port+'/')];
   if (!lan) lines.push('未选定有效可信局域网 IPv4，仅可本机使用。请检查 Wi-Fi 或以太网。');
-  lines.push('仅在可信网络使用，同网段设备可能访问视频。手机请收藏根地址。',
+  lines.push('仅在可信网络使用，同网段设备可访问视频、查看和修改备注。手机请收藏根地址。',
     '连接异常请核对同网、地址和端口，检查 AP 隔离、代理/VPN/TUN 局域网绕过及专用网络防火墙许可。',
     '双击「结束审片」或在启动窗口按 Ctrl+C 停止。');
   const info = lines.join('\n');
@@ -211,6 +216,7 @@ async function start() {
     control.close();
     stopProbes();
     await closeWeb();
+    await drainNotes();
     console.log('审片服务已停止。');
   }
   await listen(control, pipe);

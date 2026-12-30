@@ -9,7 +9,7 @@ export function project(t) {
   const cwd = mkdtempSync(join(tmpdir(),'review-p1-'));
   const video = join(cwd,'video');
   mkdirSync(video);
-  for (const f of ['public','media.mjs','probe.mjs','network.mjs','server.mjs','开始审片.cmd','结束审片.cmd'])
+  for (const f of ['public','media.mjs','notes.mjs','probe.mjs','network.mjs','server.mjs','开始审片.cmd','结束审片.cmd'])
     cpSync(new URL('../'+f,import.meta.url),join(cwd,f),{recursive:true});
   const env = {...process.env,TEMP:cwd,TMP:cwd};
   delete env.REVIEW_PORT;

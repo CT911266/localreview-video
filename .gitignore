@@ -9,6 +9,8 @@ review.*.tmp
 /AGENTS.md
 /PROGRESS.md
 /review.local.json
+/review.notes.local.json
+/review.notes.local.*
 /review.*.tmp
 /node_modules/
 /test-results/

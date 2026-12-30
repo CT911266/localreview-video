@@ -37,7 +37,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const screenArea = document.querySelector('#screen');
   const heading = document.querySelector('header h1');
   const listTitle = heading.textContent;
-  let player, monitoring;
+  let player, monitoring, notes;
+  const unsaved = document.querySelector('#unsaved');
+  const copy = unsaved.querySelector('textarea');
+  function discardCopy() {
+    if (!unsaved.hidden && !confirm('备注尚未保存，确定放弃草稿？')) return false;
+    copy.value = '';
+    unsaved.hidden = true;
+    return true;
+  }
+  unsaved.querySelector('button').onclick = discardCopy;
+  window.addEventListener('beforeunload', event => {
+    if (unsaved.hidden && !notes?.dirty()) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
   const statusLine = document.querySelector('#status');
   const notice = document.querySelector('#notice');
   const empty = document.querySelector('#empty');
@@ -75,6 +89,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function clearSource(message) {
+    if (message && notes?.dirty()) {
+      copy.value = notes.draftText();
+      unsaved.hidden = false;
+    }
     current = null;
     dispose();
     heading.textContent = listTitle;
@@ -114,6 +132,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const params = document.querySelector('#params');
 
   const summary = settings.querySelector('summary');
+  // 触屏浏览器可能在抬手后才触发 :active。只同步按压外观，保留原生点击和滚动。
+  for (const control of [document.querySelector('#back'), summary]) {
+    control.addEventListener('pointerdown', event => {
+      if (event.isPrimary && event.button === 0) control.classList.add('is-pressed');
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) {
+      control.addEventListener(type, () => control.classList.remove('is-pressed'));
+    }
+  }
+
   settings.addEventListener('toggle', () => {
     if (settings.open) settings.querySelector('.menu').scrollIntoView({ block: 'nearest' });
   });
@@ -128,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function dispose() {
     monitoring?.abort();
+    notes = null;
     dialog.close?.();
     dialog.removeAttribute('open');
     settings.open = false;
@@ -142,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function selectVideo(item) {
     // 只有列表页可以选片，重复触发的点击不能重建正在使用的播放器。
-    if (current) return;
+    if (current || !discardCopy()) return;
     current = {...item};
     const selection = current;
     const signal = (monitoring = new AbortController()).signal;
@@ -168,6 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     on('playing', clearLoading);
     on('waiting',()=>{ if (!video.paused) setTone(notice, 'info', '缓冲中…'); });
     video.src = url;
+    notes = reviewNotes(video,selection,signal);
     params.replaceChildren();
     video.play().catch(error => {
       if (signal.aborted || error.name === 'AbortError' || video.error) return;
@@ -178,6 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.querySelector('#back').onclick = ()=>{
+    if (notes?.dirty() && !confirm('备注尚未保存，确定放弃草稿并返回列表？')) return;
     const selected = list.querySelector('[aria-current]');
     clearSource('');
     selected?.focus();
@@ -232,6 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function refresh() {
     clearTimeout(timer);
     if (document.hidden || pending) return;
+    notes?.refresh();
     pending = new AbortController();
     const timeout = setTimeout(() => pending.abort(), 6000);
     try {

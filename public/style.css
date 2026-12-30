@@ -11,6 +11,7 @@
   --text-3: #78808e;
   --accent: #5ca7ff;
   --accent-text: #a5c9ff;
+  --bar-action-text: var(--accent-text);
   --accent-tint: rgba(92,167,255,.10);
   --tone-info: #5ca7ff;  --tone-info-bg: rgba(92,167,255,.10);  --tone-info-border: rgba(92,167,255,.28);
   --tone-warn: #f0b454;  --tone-warn-bg: rgba(240,180,84,.10);  --tone-warn-border: rgba(240,180,84,.28);
@@ -44,6 +45,7 @@
   --text-3: #646d7b;
   --accent: #3178d4;
   --accent-text: #1d5fb8;
+  --bar-action-text: #1853a3;
   --accent-tint: rgba(49,120,212,.08);
   --tone-info: #1d5fb8;  --tone-info-bg: rgba(49,120,212,.08);  --tone-info-border: rgba(49,120,212,.25);
   --tone-warn: #8a5a0c;  --tone-warn-bg: rgba(196,124,22,.10);  --tone-warn-border: rgba(196,124,22,.30);
@@ -221,10 +223,39 @@ summary::-webkit-details-marker { display: none; }
 }
 #info { display: block; width: 100%; padding: 0 var(--gap-m); border-radius: 6px; }
 @media (hover: hover) {
-  summary:hover, #info:hover { background: var(--surface-2); }
+  #info:hover { background: var(--surface-2); }
 }
-details[open] summary, summary:active, #bar button:active,
-main > ul button:active, #guide button:active, #close:active { background: var(--active); }
+#info:active, main > ul button:active, #guide button:active, #close:active { background: var(--active); }
+
+/* 只缩放内层，外层保留整列的点击范围和键盘焦点框。 */
+.bar-action {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  box-sizing: border-box; width: 100%; min-height: 44px;
+  border: 1px solid var(--tone-info-border); border-radius: var(--radius-s);
+  background: var(--accent-tint); color: var(--bar-action-text); font-weight: 600;
+  pointer-events: none; -webkit-user-select: none; user-select: none;
+  transition: transform 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.bar-action svg {
+  display: block; width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(#back, summary):hover .bar-action {
+    border-color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+details[open] .bar-action { border-color: var(--accent); }
+.is-pressed .bar-action {
+  background: var(--tone-info-border); border-color: var(--accent);
+  transform: scale(.97); transition-property: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-action { transition: none; }
+  .is-pressed .bar-action { transform: none; }
+}
+
 dialog {
   box-sizing: border-box; width: min(92vw, 25rem); padding: var(--gutter);
   background: var(--surface); color: var(--text-1); border: 1px solid var(--border-strong);
@@ -236,6 +267,117 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
 #params .source-note { color: var(--text-3); }
 #close { width: 100%; background: var(--accent-tint); border-radius: var(--radius-s); margin-top: var(--gap-m); }
 
+/* 备注在操作条之后自然溢出到页面滚动区，不参与视频的可用高度分配。 */
+.notes-flow { flex: 0 0 0; min-height: 0; }
+#notes {
+  margin: var(--gap-m) var(--gutter) 0;
+  padding: 10px 0 calc(24px + env(safe-area-inset-bottom) + var(--keyboard-space, 0px));
+  border-top: 1px solid var(--border); font-size: 14px; overflow-wrap: anywhere;
+  --note-fill: var(--accent);
+  --note-ink: var(--bg);
+}
+[data-theme="light"] #notes { --note-fill: var(--accent-text); --note-ink: var(--surface); }
+.notes-heading, .note-caption, .note-actions, #note-error, #note-problem {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-s);
+}
+#notes h2 { font-size: 16px; margin: 0; font-weight: 600; }
+#note-count, #note-length, #note-empty, #note-hint { color: var(--text-2); font-weight: 400; }
+#note-count { font-size: 14px; }
+#note-count, #note-length, .note-caption, .note-time { font-variant-numeric: tabular-nums; }
+#notes button, #unsaved button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 var(--gap-m); border-radius: var(--radius-s); font-size: 14px;
+  white-space: nowrap; color: var(--text-2);
+}
+#notes svg {
+  flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
+#notes button > span { pointer-events: none; }
+#notes :is(#note-add, #note-save) { background: var(--note-fill); color: var(--note-ink); font-weight: 600; }
+#notes :is(#note-add, #note-save):focus-visible { outline-color: var(--note-ink); outline-offset: -4px; }
+#notes #note-add { padding-inline: 14px; }
+#notes #note-error button { color: var(--accent-text); font-weight: 600; }
+#notes button:disabled { opacity: .55; cursor: default; }
+@media (hover: hover) {
+  #notes button:enabled:hover, #unsaved button:hover { background-color: var(--surface-2); }
+  #notes :is(#note-add, #note-save):enabled:hover { background: color-mix(in srgb, var(--note-fill) 90%, var(--note-ink)); }
+  #notes .note-time:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+#notes button:enabled:is(:active,.is-pressed), #unsaved button:active { background-color: var(--tone-info-border); }
+#notes :is(#note-add, #note-save):enabled:is(:active,.is-pressed) {
+  background: color-mix(in srgb, var(--note-fill) 82%, var(--text-1));
+}
+#note-status:not(:empty) {
+  position: fixed; z-index: 5; pointer-events: none;
+  left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+  bottom: calc(16px + env(safe-area-inset-bottom)); margin-inline: auto;
+  width: fit-content; max-width: 80%; padding: 8px 16px;
+  background: var(--text-1); color: var(--bg); border-radius: var(--radius-s);
+}
+#note-error, #note-problem, #note-feedback, #note-hint[data-invalid], #notes .note-delete { color: var(--tone-error); }
+#note-error span, #note-problem span { flex: 1; }
+#note-empty { text-align: center; padding: var(--gap-m) 0; }
+#note-list { list-style: none; margin: var(--gap-s) 0 0; padding: 0; }
+#note-list li {
+  display: grid; grid-template-columns: var(--time-width, max-content) minmax(0,1fr) auto 44px;
+  align-items: start; column-gap: var(--gap-s); border-top: 1px solid var(--border); padding-block: 4px;
+}
+#note-list.has-hours { --time-width: minmax(9ch, max-content); }
+#note-list p {
+  white-space: pre-wrap; font-size: 15px; line-height: 24px; padding-block: 10px;
+  overflow-wrap: anywhere; min-width: 0;
+}
+#notes .note-time { color: var(--accent-text); font-weight: 600; padding: 0; justify-content: start; }
+#notes .note-state { padding: 0 4px; font-size: 13px; }
+#notes .note-state svg { width: 20px; height: 20px; }
+.note-state path { visibility: hidden; }
+#notes .note-state[aria-checked="true"] circle { fill: var(--note-fill); stroke: var(--note-fill); }
+#notes .note-state[aria-checked="true"] path { visibility: visible; stroke: var(--note-ink); stroke-width: 2.5; }
+.note-tools { position: relative; }
+#notes .note-more { width: 44px; padding: 0; }
+#notes .note-more svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+#notes .note-more[aria-expanded="true"] { color: var(--accent-text); background: var(--accent-tint); }
+.note-options {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 5;
+  width: 120px; padding: 4px; background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-s); box-shadow: var(--shadow-sm);
+  scroll-margin-block: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom));
+}
+.note-options.above { top: auto; bottom: calc(100% + 4px); }
+#notes .note-options button { width: 100%; gap: var(--gap-s); justify-content: start; }
+#notes .note-edit { color: var(--text-1); }
+.note-actions { justify-content: flex-end; flex-wrap: nowrap; align-items: stretch; }
+/* 给「保存中…」预留宽度，提交时两端的点击区域保持不变。 */
+#note-form .note-actions button { box-sizing: border-box; width: 88px; min-height: 44px; }
+#notes #note-cancel {
+  background: var(--surface); color: var(--text-1); border: 1px solid var(--border-strong);
+}
+@media (hover: hover) {
+  #notes #note-cancel:enabled:hover { background: var(--surface-2); border-color: var(--accent); }
+}
+#notes #note-cancel:enabled:is(:active,.is-pressed) {
+  background: var(--tone-info-border); border-color: var(--accent);
+}
+#note-form[aria-busy="true"] #note-save { opacity: 1; cursor: progress; }
+#note-form {
+  margin-top: var(--gap-m);
+  scroll-margin-block: var(--gap-m) calc(var(--gap-m) + env(safe-area-inset-bottom));
+}
+#unsaved { margin: 0 var(--gutter) var(--gap-m); color: var(--tone-warn); padding: var(--gap-m); background: var(--surface); }
+#note-text, #unsaved-text {
+  display: block; box-sizing: border-box; width: 100%; resize: vertical;
+  margin: var(--gap-s) 0; padding: 10px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--text-1); border-radius: var(--radius-s); font: inherit; font-size: 16px;
+}
+#note-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+#note-form p { font-size: 13px; }
+#note-form .note-actions { margin-top: var(--gap-s); }
+@media (max-width: 365px) {
+  #note-list li { column-gap: 4px; }
+  #notes .note-state { gap: 4px; padding: 0; }
+}
+
 /* 矮窗口也要保留桌面顶栏。触屏手机横放时沿用下方的全宽布局。 */
 @media (min-width: 640px) and (pointer: fine), (min-width: 1024px) and (min-height: 541px) {
   .reviewing main {
@@ -245,6 +387,7 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
     padding-bottom: 64px;
   }
   .reviewing header, .reviewing #bar { padding-inline: 0; }
+  .reviewing #notes { margin-inline: 0; }
   .reviewing #screen video:not(:fullscreen) {
     max-height: min(75vh, 720px);
   }

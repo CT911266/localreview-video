@@ -29,6 +29,51 @@ function codec(v) {
     ...constraints.map(n=>n.toString(16).padStart(2,'0').toUpperCase())].join('.');
 }
 
+// format_name 可能列出解复用器支持的整个格式族，不能直接作为封装名称。
+function fileBrands(header,tags) {
+  // 只遍历已读取的顶层盒，不扫描媒体内容或在任意位置搜索品牌字符串。
+  for (let offset=0; offset+8<=header.length;) {
+    const size = header.readUInt32BE(offset);
+    if (size<8 || offset+size>header.length) break;
+    if (header.toString('latin1',offset+4,offset+8)==='ftyp' && size>=16 && size%4===0) {
+      return {
+        major:header.toString('latin1',offset+8,offset+12).trim(),
+        compatible:header.toString('latin1',offset+16,offset+size)
+      };
+    }
+    offset+=size;
+  }
+
+  // ftyp 不在头部窗口内时使用本次 FFprobe 标签。重复值可合并，冲突时不猜测。
+  const unique = value=>{
+    const parts = new Set((value || '').split(';').filter(Boolean));
+    return parts.size===1 ? [...parts][0] : '';
+  };
+  return {major:unique(tags?.major_brand).trim(),compatible:unique(tags?.compatible_brands)};
+}
+
+function identifyContainer(format,header) {
+  const names = new Set(format.format_name?.split(','));
+  const unknown = {container:null,mime:null};
+  if (names.has('matroska') || names.has('webm')) {
+    // 只认 EBML DocType 元素，避免把其他字段中的文本当作格式。
+    const docType = name=>header.includes(Buffer.from([0x42,0x82,0x80+name.length,...Buffer.from(name)]));
+    if (docType('webm')) return {container:'WebM',mime:'video/webm'};
+    if (docType('matroska')) return {container:'Matroska',mime:'video/x-matroska'};
+    return unknown;
+  }
+  if (!names.has('mov') && !names.has('mp4')) return unknown;
+  const {major,compatible} = fileBrands(header,format.tags);
+  if (major==='qt') return {container:'MOV',mime:'video/quicktime'};
+  if (/^(isom|iso[0-9]|mp4[12]|M4V|avc1|dash|MSNV)$/i.test(major))
+    return {container:'MP4 ('+major+')',mime:'video/mp4'};
+  // 未知主品牌只有明确声明 MP4 兼容时才使用 MP4 预判，不伪造主品牌。
+  if (/^[a-z0-9]{4}$/i.test(major) && !/^(3gp|3g2|mjp2|mj2)/i.test(major) &&
+      compatible.length%4===0 && compatible.match(/.{4}/g)?.some(b=>b==='mp41' || b==='mp42'))
+    return {container:'MP4 兼容（'+major+'）',mime:'video/mp4'};
+  return unknown;
+}
+
 function describe({streams,format,packets=[]},header) {
   const pick = type => streams.filter(s=>s.codec_type === type && !s.disposition?.attached_pic)
     .sort((a,b)=>b.disposition.default-a.disposition.default)[0];
@@ -38,15 +83,7 @@ function describe({streams,format,packets=[]},header) {
   const pts = packets.filter(p=>p.stream_index === v.index && p.pts_time != null).map(p=>+p.pts_time).sort((a,b)=>a-b);
   const gaps = pts.slice(1,-2).map((t,i)=>t-pts[i]).filter(t=>t>0);
   const variable = gaps.length > 4 && Math.max(...gaps)-Math.min(...gaps) > 0.0011;
-  const brand = format.tags?.major_brand?.trim();
-  const ebml = format.format_name.includes('matroska');
-  const webm = ebml && header.includes(Buffer.from([0x42,0x82,0x84,119,101,98,109]));
-  const mkv = ebml && header.includes(Buffer.from('matroska'));
-  const mov = brand === 'qt';
-  const mp4 = /^(isom|iso\d|mp4[12]|M4V|avc1|dash|MSNV)$/i.test(brand);
-  const container = ebml ? (webm ? 'WebM' : mkv ? 'Matroska' : 'Matroska / WebM') : mov ? 'MOV' :
-    mp4 ? 'MP4 ('+brand+')' : format.format_name;
-  const mime = webm ? 'video/webm' : ebml ? 'video/x-matroska' : mov ? 'video/quicktime' : mp4 ? 'video/mp4' : null;
+  const {container,mime} = identifyContainer(format,header);
   const depth = positive(v.bits_per_raw_sample) || positive(/p(9|10|12|14|16)(le|be)$/.exec(v.pix_fmt)?.[1])
     || (/^(yuvj?\d+p|nv12|rgb24)$/.test(v.pix_fmt) ? 8 : null);
   const transfer = v.color_transfer;
@@ -80,16 +117,17 @@ async function readInfo(id,version,key) {
   if (closing) throw failure('服务正在关闭。');
   const deadline = performance.now()+12000;
   const header = Buffer.alloc(256);
+  let bytesRead;
   // 只有流的编码配置需要 -show_data，避免对大码率视频的每个采样包做十六进制转换。
-  const fields = 'stream=index,codec_type,codec_name,codec_tag_string,profile,width,height,avg_frame_rate,bit_rate,channels,sample_rate,bits_per_raw_sample,pix_fmt,color_transfer,extradata:stream_disposition=default,attached_pic:stream_side_data=rotation:format=format_name,duration,bit_rate:format_tags=major_brand';
+  const fields = 'stream=index,codec_type,codec_name,codec_tag_string,profile,width,height,avg_frame_rate,bit_rate,channels,sample_rate,bits_per_raw_sample,pix_fmt,color_transfer,extradata:stream_disposition=default,attached_pic:stream_side_data=rotation:format=format_name,duration,bit_rate:format_tags=major_brand,compatible_brands';
   const metadata = await withVideo(id,version,async ({path,file})=>{
-    await file.read(header,0,256,0);
+    ({bytesRead} = await file.read(header,0,header.length,0));
     return runProbe(path,['-show_entries',fields,'-show_data'],deadline);
   });
   const timing = await withVideo(id,version,({path})=>runProbe(path,
     ['-read_intervals','%+#512','-show_entries','packet=stream_index,pts_time'],deadline));
   return withVideo(id,version,()=>{
-    const info = describe({...metadata,packets:timing.packets},header);
+    const info = describe({...metadata,packets:timing.packets},header.subarray(0,bytesRead));
     if (cache.size >= 32) cache.delete(cache.keys().next().value);
     cache.set(key,info);
     return info;

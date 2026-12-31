@@ -1,4 +1,7 @@
-# LocalReview · Local Video Review
+<p align="center"><img src="assets/logo.png" alt="LocalReview logo" width="96"></p>
+
+<h1 align="center">LocalReview · Video Review Assistant</h1>
+
 
 [简体中文](README.md) | English | [Changelog (Chinese)](CHANGELOG.md)
 
@@ -6,23 +9,29 @@ Run LocalReview on a Windows PC and play original videos in a phone or desktop b
 
 ## Features
 
-- Automatically detects added, updated, and deleted video files.
+- Automatically detects added, updated, and deleted video files. The most recently modified files appear first. Select any part of a row to play the video.
 - Plays original video files directly with the browser's native player, including seeking and fullscreen playback.
-- Adapts to landscape, portrait, and other video aspect ratios, with light and dark modes.
+- Adapts to landscape, portrait, and other video aspect ratios, with light and dark modes. Review notes appear beside the video on wide desktop screens and below it on phones and in smaller windows.
 - Notes sync both ways between phones and computers viewing the same video version. Visible pages update about every four seconds.
-- Runs FFprobe on demand only when you open Settings → Video Information to view the source file's resolution, codec, and bitrate. Original video playback is still available without FFprobe.
+- Runs FFprobe on demand only when you open Settings → Video Information to check the current file version’s container, resolution, codec, and bitrate. Unverified values appear as unknown. Browser support predictions are advisory. Original video playback is still available without FFprobe.
 - Start and stop manually. No always-on background service, accounts, cloud services, or database required.
 
 ## Interface preview
 
-| Android · Dark mode | iPhone · Light mode |
+| Android · Video list | iPhone · Video list |
 | :---: | :---: |
-| <img src="assets/previews/android-list.png" alt="Android video list" width="280"> | <img src="assets/previews/iphone-list.png" alt="iPhone video list" width="280"> |
-| <img src="assets/previews/android-player.png" alt="Android original-quality playback" width="280"> | <img src="assets/previews/iphone-player.png" alt="iPhone original-quality playback" width="280"> |
+| <img src="assets/previews/android-list.png" alt="Android video list" width="320"> | <img src="assets/previews/iphone-list.png" alt="iPhone video list" width="320"> |
+| <img src="assets/previews/android-player.png" alt="Android playback and timestamped notes" width="320"> | <img src="assets/previews/iphone-player.png" alt="iPhone playback and timestamped notes" width="320"> |
 
-**Windows · Playback page**
+**Windows · Video list**
 
-![Windows original-quality playback and settings](assets/previews/windows-player.png)
+<img src="assets/previews/windows-list.png" alt="Windows video list" width="720">
+
+**Windows · Original-quality playback and review notes**
+
+![Windows split-pane review interface](assets/previews/windows-player.png)
+
+Previews show the actual interface. File names and note text have been replaced with examples, and address bars and personal information have been removed.
 
 ## Quick start
 
@@ -31,12 +40,19 @@ Run LocalReview on a Windows PC and play original videos in a phone or desktop b
 3. Double-click `开始审片.cmd` (Start Review), connect your phone to the same local network, and open the local URL shown in the command window.
 4. When finished, close the command window or double-click `结束审片.cmd` (Stop Review).
 
-The current app interface and launcher filenames are in Simplified Chinese.
+If prompted to select a trusted network adapter, select the current Wi-Fi or Ethernet connection; pressing Enter without a selection permits PC-only access. Use the LAN URL shown in the launcher on your phone. The current app interface and launcher filenames are in Simplified Chinese.
+
+## Skip and resume
+
+- Use the buttons below the three-column row to skip back or forward five seconds. Press repeatedly to go farther. A paused video stays paused.
+- Select the same video version again to resume. Use 设置 → 从头播放 (Settings → Start over) to return to the beginning. A finished video starts from the beginning next time.
+- Each device, browser, and site address keeps its own progress, up to 100 entries for 30 days. Changing the address, opening a shortcut with separate storage, or clearing or blocking site data can prevent playback from resuming.
 
 ## Review notes
 
-- Select 添加备注 (Add note) below the player to pause and capture the current time. Enter 1–500 characters and select 保存 (Save). Resume playback manually after saving or canceling.
-- Select a blue timestamp to jump to that moment. Use the circular checkbox to resolve or reopen a note, or ⋯ to edit its text or delete it.
+- Select 添加备注 (Add note) in the review notes section to pause and capture the current time. Enter 1–500 characters and select 保存 (Save). Resume playback manually after saving or canceling.
+- Select a purple timestamp to jump to that moment. Use the circular checkbox to resolve or reopen a note, or ⋯ to edit its text or delete it. Check the timestamp and text before confirming deletion. If you return to the list with unsaved changes, the app asks whether to discard them.
+- Select ⋯ next to 审片备注 (Review notes), then 复制待处理备注 (Copy unresolved notes). The list includes saved, unresolved notes for this version in time order. A warning appears if sync fails. On plain HTTP or when clipboard access is denied, tap 复制 (Copy) in the dialog to copy the entire list. If copying fails, select the text and use the system copy menu. Tap 关闭 (Close) or press Esc to return to your notes.
 - Notes are stored in `review.notes.local.json` on the host PC and survive restarts. Replacing a video starts a new list and leaves the old notes on disk.
 
 ## AI-assisted installation and setup
@@ -44,7 +60,7 @@ The current app interface and launcher filenames are in Simplified Chinese.
 With Codex, WorkBuddy, or another AI assistant capable of operating your local computer, copy the following prompt:
 
 ```text
-Please download LocalReview from https://github.com/CT911266/localreview-video, read the README, automatically check my Windows environment, install the required dependencies, configure the video folder, start the service, and verify local access. Then tell me the phone URL, video folder location, and how to start and stop the service. Perform the setup rather than just providing a tutorial. Preserve existing videos and system network settings, and ask for confirmation when necessary.
+Please download LocalReview from https://github.com/CT911266/localreview-video, read the README, automatically check my Windows environment, install the required dependencies, configure the video folder, start the service, and verify local access. If prompted, ask me to confirm the network adapter; use the LAN URL actually shown in the launcher for phone access, and mark it unverified unless tested on a phone. Then tell me the phone URL, video folder location, and how to start and stop the service. Perform the setup rather than just providing a tutorial. Preserve existing videos and system network settings, and ask for confirmation when necessary.
 ```
 
 ## Notes

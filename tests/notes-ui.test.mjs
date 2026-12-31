@@ -24,8 +24,9 @@ async function client(browser,root,viewport,errors) {
   await page.goto(root);
   assert.ok(await page.locator('#notes').isHidden());
   const click = selector=>viewport ? page.locator(selector).tap() : page.locator(selector).click();
-  async function choose(name) {
+  async function choose(name,discard=false) {
     await page.getByRole('button',{name,exact:true})[viewport?'tap':'click']();
+    if (discard) await click('#confirm-accept');
     await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0 && !document.querySelector('#note-add').disabled);
     await page.evaluate(()=>{
       window.original = document.querySelector('video');
@@ -83,9 +84,11 @@ async function layout({page,viewport}) {
       await page.setViewportSize(size);
       assert.ok(await page.evaluate(()=>{
         const r = s=>document.querySelector(s).getBoundingClientRect();
-        return document.documentElement.scrollWidth<=innerWidth && r('#notes').top>=r('#bar').bottom &&
+        return document.documentElement.scrollWidth<=innerWidth && (innerWidth>=1280
+          ? r('#notes').left>=r('video').right && r('#notes').top===r('video').top
+          : r('#notes').top>=r('#skip').bottom && r('#notes').left===r('#bar > button').left) &&
           r('video').bottom<=r('#bar').top && getComputedStyle(original).objectFit==='contain' &&
-          r('#notes').right<=innerWidth && r('#notes').left===r('#bar > button').left &&
+          r('#notes').right<=innerWidth &&
           [...document.querySelectorAll('#notes button,#note-list p')].filter(b=>b.offsetHeight).every(b=>
             b.scrollWidth<=b.clientWidth+1 && (b.tagName==='P'||(b.offsetHeight>=44 && b.offsetWidth>=44)));
       }),JSON.stringify(size));
@@ -149,14 +152,17 @@ async function operations(c,peer,label) {
   await save('开头');
   await peer.rows(['开头','小时']);
   assert.deepEqual(await page.locator('.note-time').allTextContents(),['00:08','01:00:02']);
-  page.once('dialog',d=>d.dismiss());
   await click('.note-more >> nth=0');
   await click('.note-delete >> nth=0');
+  assert.ok(await page.locator('#confirm-cancel').evaluate(b=>b===document.activeElement));
+  await page.keyboard.press('Escape');
+  await page.locator('#confirm-dialog').waitFor({state:'hidden'});
+  assert.ok(await page.locator('.note-more').first().evaluate(b=>b===document.activeElement));
   await rows(['开头','小时']);
   for (const remaining of [['小时'],[]]) {
-    page.once('dialog',d=>d.accept());
     await click('.note-more >> nth=0');
     await click('.note-delete >> nth=0');
+    await click('#confirm-accept');
     await rows(remaining);
     await peer.rows(remaining);
   }
@@ -346,8 +352,8 @@ test('N07–N12 双端重启、并发冲突、断线与落盘失败、失效草�
       await c.rows(['已核对','手机','离线输入']);
       await c.capture(7);
       await c.fill('旧片草稿');
-      c.page.once('dialog',d=>d.dismiss());
       await c.click('#back');
+      await c.click('#confirm-cancel');
       assert.equal(await c.page.inputValue('#note-text'),'旧片草稿');
     });
     const valid = readFileSync(db);
@@ -358,8 +364,7 @@ test('N07–N12 双端重启、并发冲突、断线与落盘失败、失效草�
       await focus(c);
       await c.page.locator('#unsaved').waitFor();
       assert.equal(await c.page.inputValue('#unsaved-text'),'旧片草稿');
-      c.page.once('dialog',d=>d.accept());
-      await c.choose('甲.mp4');
+      await c.choose('甲.mp4',true);
       await c.rows([]);
       await c.capture(5);
       await c.fill('删除前');

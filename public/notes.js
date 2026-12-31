@@ -1,5 +1,32 @@
-// 每次选片独立持有请求、草稿和定位状态。切换时由播放器的同一信号释放。
-function reviewNotes(video, item, signal) {
+// 定位和备注共用一个提示区。定位重试不能清除未解决的备注写入错误。
+function reviewFeedback(signal) {
+  const status = document.querySelector('#note-status');
+  const problem = document.querySelector('#note-problem');
+  let timer;
+  function announce(text,tone='info',source='notes') {
+    clearTimeout(timer);
+    if (tone !== 'info') {
+      status.textContent = '';
+      problem.dataset.source = source;
+      problem.querySelector('span').textContent = text;
+      problem.hidden = false;
+      problem.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if (source === 'seek' && problem.dataset.source === source) problem.hidden = true;
+    status.textContent = text;
+    if (text && !text.endsWith('…')) timer = setTimeout(()=>{ status.textContent = ''; },1800);
+  }
+  signal.addEventListener('abort',()=>{
+    clearTimeout(timer);
+    status.textContent = '';
+    problem.hidden = true;
+  },{once:true});
+  return announce;
+}
+
+// 每次选片独立持有请求和草稿。切换时由播放器的同一信号释放。
+function reviewNotes(video, item, signal, timeline, announce, confirmAction) {
   const url = '/api/notes/' + item.id + '/' + item.version;
   const $ = selector => document.querySelector(selector);
   const add = $('#note-add');
@@ -16,31 +43,11 @@ function reviewNotes(video, item, signal) {
   const on = (target,type,fn) => target.addEventListener(type,fn,{signal});
   const ready = () => !video.error && video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0;
   const dirty = () => !!draft && input.value !== (draft.original ?? '');
-  let draft, rows, reading, writing, seeking, seekTimer;
+  let draft, rows, reading, writing;
   let conflict = false;
-  let openTools, toastTimer;
+  let openTools;
 
-  function time(ms) {
-    const seconds = Math.floor(ms/1000);
-    const parts = [Math.floor(seconds/60)%60,seconds%60];
-    if (seconds >= 3600) parts.unshift(Math.floor(seconds/3600));
-    return parts.map(n=>String(n).padStart(2,'0')).join(':');
-  }
-
-  function announce(text,tone='info') {
-    clearTimeout(toastTimer);
-    if (tone !== 'info') {
-      status.textContent = '';
-      problem.querySelector('span').textContent = text;
-      problem.hidden = false;
-      problem.scrollIntoView({block:'nearest'});
-      return;
-    }
-    status.textContent = text;
-    if (text && !text.endsWith('…')) {
-      toastTimer = setTimeout(()=>{ status.textContent = ''; },1800);
-    }
-  }
+  const time = reviewTime;
 
   function validate() {
     const length = [...input.value.trim()].length;
@@ -52,6 +59,7 @@ function reviewNotes(video, item, signal) {
   }
 
   function controls() {
+    updateCopy();
     add.disabled = !ready() || !!draft || !!writing;
     for (const button of list.querySelectorAll('button')) {
       button.disabled = button.classList.contains('note-time') ? !ready() : !!writing || !!draft;
@@ -64,7 +72,7 @@ function reviewNotes(video, item, signal) {
 
   function closeOptions(restore=false) {
     if (!openTools) return;
-    const trigger = openTools.querySelector('.note-more');
+    const trigger = openTools.querySelector('[aria-expanded]');
     trigger.setAttribute('aria-expanded','false');
     openTools.querySelector('.note-options').hidden = true;
     openTools = null;
@@ -77,16 +85,108 @@ function reviewNotes(video, item, signal) {
     if (closing) return;
     openTools = tools;
     const panel = tools.querySelector('.note-options');
-    tools.querySelector('.note-more').setAttribute('aria-expanded','true');
+    tools.querySelector('[aria-expanded]').setAttribute('aria-expanded','true');
     panel.hidden = false;
     const rect = tools.getBoundingClientRect();
     const view = window.visualViewport;
     const top = view?.offsetTop ?? 0;
+    const playerBottom = video.getBoundingClientRect().bottom;
+    const above = rect.top - Math.max(top,playerBottom);
     const below = (view?.height ?? innerHeight) + top - rect.bottom;
-    panel.classList.toggle('above',below < panel.offsetHeight + 24 && rect.top - top > below);
+    panel.classList.toggle('above',below < panel.offsetHeight + 24 && above >= panel.offsetHeight + 8);
     panel.scrollIntoView({block:'nearest'});
-    if (keyboard) panel.querySelector('.note-edit').focus({preventScroll:true});
+    if (keyboard) panel.querySelector('button:enabled')?.focus({preventScroll:true});
   }
+
+  const tools = $('#notes-tools');
+  const more = $('#notes-more');
+  const copy = $('#copy-pending');
+  const dialog = $('#copy-dialog');
+  const text = $('#copy-text');
+  const help = $('#copy-help');
+  const instructions = '未能自动复制。点「复制」即可复制全部内容。';
+  let stale = false, copying = false;
+
+  function updateCopy() {
+    const available = rows?.some(n=>!n.done);
+    copy.disabled = !available || !!writing || copying;
+    $('#copy-hint').textContent = !rows ? (stale ? '备注读取失败，请刷新备注。' : '正在读取备注…')
+      : writing ? '请等待备注保存完成。'
+      : stale ? '同步失败，当前已加载的备注可能不是最新。'+(available ? '' : '暂无待处理备注。')
+      : available ? '' : '暂无待处理备注';
+  }
+
+  function copyAll() {
+    const content = text.value;
+    let accepted = false;
+    try {
+      text.focus({preventScroll:true});
+      text.select();
+      text.setSelectionRange(0,content.length);
+      // 只在确认选区覆盖全文后交给浏览器，避免复制原来的局部选区。
+      if (document.activeElement===text && text.selectionStart===0 && text.selectionEnd===content.length) {
+        accepted = document.execCommand('copy');
+      }
+    } catch { /* 保留只读正文，允许系统菜单复制。 */ }
+    help.dataset.failed = String(!accepted);
+    help.textContent = accepted ? '已请求复制全文，请粘贴核对。'
+      : '复制失败。请长按文本全选后用系统菜单复制，电脑可按 Ctrl+A、Ctrl+C。';
+  }
+
+  function dialogAction(button,action) {
+    on(button,'pointerdown',()=>button.classList.add('is-pressed'));
+    for (const type of ['pointerup','pointercancel','pointerleave','lostpointercapture']) {
+      on(button,type,()=>button.classList.remove('is-pressed'));
+    }
+    // Safari 收起文本选区时可能不产生 click。在按钮内抬手才执行，并阻止合成点击穿透。
+    button.addEventListener('touchend',event=>{
+      if (event.touches.length || event.changedTouches.length!==1) return;
+      const {clientX,clientY} = event.changedTouches[0];
+      if (document.elementFromPoint(clientX,clientY)!==button) return;
+      event.preventDefault();
+      action();
+    },{passive:false,signal});
+    on(button,'click',action);
+  }
+
+  on(more,'click',event=>toggleOptions(tools,event.detail===0));
+  on(copy,'click',async ()=>{
+    if (copy.disabled || !rows) return;
+    // 服务端已按时间稳定排序。只在正文已确认后取快照，保留点击时的剪贴板授权。
+    const pending = rows.filter(n=>!n.done);
+    if (!pending.length) return;
+    const content = ['视频：'+item.name,'待处理备注（'+pending.length+'）',
+      ...pending.map(n=>time(n.timeMs)+' '+n.text)].join('\n');
+    closeOptions(true);
+    copying = true;
+    updateCopy();
+    try {
+      await navigator.clipboard.writeText(content);
+      if (!signal.aborted) announce('已复制 '+pending.length+' 条待处理备注');
+    } catch {
+      if (signal.aborted) return;
+      text.value = content;
+      if (document.fullscreenElement || video.webkitDisplayingFullscreen) return;
+      delete help.dataset.failed;
+      help.textContent = instructions;
+      dialog.showModal();
+      text.setSelectionRange(0,0);
+      text.scrollTop = 0;
+    } finally {
+      copying = false;
+      if (!signal.aborted) updateCopy();
+    }
+  });
+  dialogAction($('#copy-manual'),copyAll);
+  dialogAction($('#copy-close'),()=>dialog.close());
+  on(dialog,'close',()=>{
+    // close 异步派发。若已重开或用户已选定其他输入框，不清空新内容或抢回焦点。
+    if (dialog.open) return;
+    text.value = '';
+    if (document.activeElement === document.body || dialog.contains(document.activeElement)) {
+      more.focus({preventScroll:true});
+    }
+  });
 
   function showRows(next) {
     if (rows && rows.length === next.length &&
@@ -97,7 +197,7 @@ function reviewNotes(video, item, signal) {
     const active = document.activeElement;
     const focusId = active.closest('#note-list li')?.dataset.note;
     const focusClass = active.closest('.note-tools') ? 'note-more' : active.classList[0];
-    closeOptions();
+    if (openTools !== tools) closeOptions();
     const fragment = document.createDocumentFragment();
     const template = $('#note-row').content.firstElementChild;
     list.classList.toggle('has-hours',rows.some(n=>n.timeMs >= 3600000));
@@ -106,7 +206,7 @@ function reviewNotes(video, item, signal) {
       row.dataset.note = n.id;
       const jump = row.querySelector('.note-time');
       jump.textContent = time(n.timeMs);
-      jump.onclick = ()=>seek(n.timeMs);
+      jump.onclick = ()=>timeline.seek(n.timeMs/1000,'note',!draft);
       jump.setAttribute('aria-label','跳转到 ' + jump.textContent);
       row.querySelector('p').textContent = n.text;
       const state = row.querySelector('.note-state');
@@ -127,13 +227,14 @@ function reviewNotes(video, item, signal) {
       };
       tools.querySelector('.note-delete').onclick = ()=>{
         closeOptions(true);
-        if (confirm('确定删除 ' + time(n.timeMs) + ' 的这条备注？')) write('DELETE',{revision:n.revision},n.id);
+        confirmAction('删除这条备注？',time(n.timeMs)+' · '+n.text,'删除',more,
+          ()=>write('DELETE',{revision:n.revision},n.id));
       };
       fragment.append(row);
     }
     list.replaceChildren(fragment);
     controls();
-    if (focusId) (list.querySelector('[data-note="'+focusId+'"] .'+focusClass) || add).focus({preventScroll:true});
+    if (focusId && !document.querySelector('dialog[open]')) (list.querySelector('[data-note="'+focusId+'"] .'+focusClass) || add).focus({preventScroll:true});
   }
 
   async function request(controller,method='GET',body,id) {
@@ -164,8 +265,10 @@ function reviewNotes(video, item, signal) {
     try {
       const data = await request(task);
       if (signal.aborted || reading !== task) return;
+      stale = false;
       showRows(data);
-      if (manual) errorBox.hidden = true;
+      updateCopy();
+      errorBox.hidden = true;
       if (manual || status.textContent === '正在读取备注…') announce('');
       if (conflict && draft?.id) {
         const current = rows.find(n=>n.id === draft.id);
@@ -180,7 +283,9 @@ function reviewNotes(video, item, signal) {
       }
     } catch (error) {
       if (signal.aborted || reading !== task) return;
-      if (manual || !rows) announce('');
+      stale = true;
+      updateCopy();
+      if (manual || status.textContent === '正在读取备注…') announce('');
       showError('备注读取失败。'+error.message);
     } finally {
       if (reading === task) reading = null;
@@ -201,6 +306,7 @@ function reviewNotes(video, item, signal) {
       const next = await request(writing,method,body,id);
       if (signal.aborted) return;
       writing = null;
+      stale = false;
       showRows(next);
       errorBox.hidden = problem.hidden = true;
       if (draft) finish();
@@ -209,6 +315,7 @@ function reviewNotes(video, item, signal) {
       announce(method === 'DELETE' ? '备注已删除' : '备注已保存');
     } catch (error) {
       if (signal.aborted) return;
+      stale = true;
       const message = (method === 'DELETE' ? '删除未确认。' : '保存未确认。')+error.message;
       if (draft) {
         announce('');
@@ -278,39 +385,6 @@ function reviewNotes(video, item, signal) {
     (trigger || add).focus({preventScroll:true});
   }
 
-  function endSeek(message,tone) {
-    if (!seeking) return;
-    clearTimeout(seekTimer);
-    seeking.abort();
-    seeking = null;
-    announce(message,tone);
-  }
-
-  async function seek(ms) {
-    if (!ready() || ms/1000 > video.duration) return announce('视频尚未就绪或时间超出片长，无法定位。','warn');
-    seeking?.abort();
-    clearTimeout(seekTimer);
-    const task = seeking = new AbortController();
-    announce('正在定位…');
-    seekTimer = setTimeout(()=>endSeek('定位超时，请检查网络后重试。','warn'),10000);
-    try {
-      // 防止两次列表轮询之间源已被替换。HEAD 不重载播放器，也不请求视频正文。
-      const res = await fetch(video.src,{method:'HEAD',signal:task.signal,cache:'no-store'});
-      if (task.signal.aborted) return;
-      if (!res.ok) return endSeek('无法定位。'+(res.status === 409 || res.status === 404 ?
-        '视频已更新或移除。' : '视频无法读取。'),'warn');
-      if (!ready() || ms/1000 > video.duration) return endSeek('视频尚未就绪或时间超出片长。','warn');
-      video.addEventListener('seeked',()=>{
-        if (Math.abs(video.currentTime-ms/1000) > 0.5) endSeek('未能定位到指定时间，请重试。','warn');
-        else endSeek('已定位到 '+time(ms));
-      },{once:true,signal:task.signal});
-      video.currentTime = ms/1000;
-      if (!draft && video.getBoundingClientRect().top < 0) video.scrollIntoView({block:'nearest'});
-    } catch {
-      if (!task.signal.aborted) endSeek('定位失败，请检查网络或视频状态。','error');
-    }
-  }
-
   on(add,'click',()=>begin());
   on(input,'input',validate);
   on(cancel,'click',finish);
@@ -343,7 +417,6 @@ function reviewNotes(video, item, signal) {
     else $('#notes').style.removeProperty('--keyboard-space');
   });
   for (const event of ['loadedmetadata','durationchange','emptied','error']) on(video,event,controls);
-  on(video,'error',()=>endSeek('视频加载出错，无法定位。','error'));
   // 按下时立即反馈，滚动取消时不触发点击。
   on($('#notes'),'pointerdown',event=>{
     if (event.isPrimary && event.button === 0) event.target.closest('button')?.classList.add('is-pressed');
@@ -353,18 +426,16 @@ function reviewNotes(video, item, signal) {
   }
   signal.addEventListener('abort',()=>{
     closeOptions();
-    problem.hidden = true;
     reading?.abort();
     writing?.abort();
-    seeking?.abort();
-    clearTimeout(seekTimer);
+    dialog.close();
+    text.value = '';
     draft = null;
     input.value = '';
     $('#notes').style.removeProperty('--keyboard-space');
     form.hidden = errorBox.hidden = $('#note-empty').hidden = true;
     $('#note-count').textContent = '';
     list.replaceChildren();
-    announce('');
   },{once:true});
   controls();
   announce('正在读取备注…');

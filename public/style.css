@@ -1,59 +1,64 @@
+/* 两套主题共用布局和状态，强调文字与实色按钮分别配色。 */
 :root {
   color-scheme: dark;
-
-  --bg: #0d0e11;
-  --surface: #15171c;
-  --surface-2: #1b1e24;
-  --border: #262a31;
-  --border-strong: #333842;
-  --text-1: #eef1f6;
-  --text-2: #a8b0bd;
-  --text-3: #78808e;
-  --accent: #5ca7ff;
-  --accent-text: #a5c9ff;
-  --bar-action-text: var(--accent-text);
-  --accent-tint: rgba(92,167,255,.10);
-  --tone-info: #5ca7ff;  --tone-info-bg: rgba(92,167,255,.10);  --tone-info-border: rgba(92,167,255,.28);
-  --tone-warn: #f0b454;  --tone-warn-bg: rgba(240,180,84,.10);  --tone-warn-border: rgba(240,180,84,.28);
-  --tone-error: #ff7a76; --tone-error-bg: rgba(255,122,118,.10); --tone-error-border: rgba(255,122,118,.28);
-  --active: #22262e;
-  --backdrop: rgba(0,0,0,.72);
-  --video-bg: #000;
-  --theme-color: #0d0e11;
+  --bg: #101116;
+  --surface: #18191f;
+  --surface-2: #1e2027;
+  --border: #2c2e38;
+  --border-strong: #717585;
+  --text-1: #f0f0f4;
+  --text-2: #a1a1ad;
+  --accent-text: #a9a4ff;
+  --accent-fill: #5b50c8;
+  --accent-tint: #292641;
+  --success: #66d5a2;
+  --tone-error: #ff8793;
+  --tone-error-bg: #351e28;
+  --tone-warn: #efc684;
+  --tone-warn-bg: #322a20;
+  --active: #35324f;
+  --backdrop: rgba(0,0,0,.65);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,.25);
+  --focus: var(--accent-text);
+  --accent-fill-text: #fff;
+  --tone-info: var(--accent-text);
+  --tone-info-bg: var(--accent-tint);
+  --tone-info-border: var(--active);
+  --tone-error-border: var(--tone-error);
+  --tone-warn-border: var(--tone-warn);
+  --video-bg: #09090b;
+  --theme-color: var(--bg);
+  --menu-width: min(200px, 100vw - 56px);
   --radius-s: 8px;
-  --radius-m: 12px;
+  --radius-m: 10px;
   --gutter: 16px;
   --gap-s: 8px; --gap-m: 12px; --gap-l: 16px;
-  --transition: background-color 150ms ease, color 150ms ease;
-  --shadow-sm: 0 2px 8px rgba(0,0,0,.25);
-  font: 100%/1.5 -apple-system, "PingFang SC", "HarmonyOS Sans SC",
-    "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --transition: background-color 140ms ease-out, color 140ms ease-out;
+  font: 100%/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
   background: var(--bg);
   color: var(--text-1);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-
-  --bg: #f6f7f9;
+  --bg: #f5f5f7;
   --surface: #ffffff;
-  --surface-2: #eef1f5;
-  --border: #e4e7ec;
-  --border-strong: #d3d8e0;
-  --text-1: #1c2027;
-  --text-2: #565d69;
-  --text-3: #646d7b;
-  --accent: #3178d4;
-  --accent-text: #1d5fb8;
-  --bar-action-text: #1853a3;
-  --accent-tint: rgba(49,120,212,.08);
-  --tone-info: #1d5fb8;  --tone-info-bg: rgba(49,120,212,.08);  --tone-info-border: rgba(49,120,212,.25);
-  --tone-warn: #8a5a0c;  --tone-warn-bg: rgba(196,124,22,.10);  --tone-warn-border: rgba(196,124,22,.30);
-  --tone-error: #bf3a35; --tone-error-bg: rgba(191,58,53,.08);  --tone-error-border: rgba(191,58,53,.25);
-  --active: #e2e6ed;
-  --backdrop: rgba(24,28,36,.45);
-  --video-bg: #000;
-  --theme-color: #f6f7f9;
+  --surface-2: #f1f1f4;
+  --border: #e2e2e8;
+  --border-strong: #828390;
+  --text-1: #20212a;
+  --text-2: #60616b;
+  --accent-text: #5145ba;
+  --accent-fill: #5145ba;
+  --accent-tint: #eeecfd;
+  --success: #18794e;
+  --tone-error: #ba3445;
+  --tone-error-bg: #fff0f1;
+  --tone-warn: #81530a;
+  --tone-warn-bg: #fff6e4;
+  --active: #dfdcfa;
+  --backdrop: rgba(24,28,36,.4);
   --shadow-sm: 0 2px 8px rgba(24,28,36,.12);
 }
 
@@ -77,7 +82,7 @@ header {
   padding-top: calc(constant(safe-area-inset-top) + var(--gap-m));
   padding-top: calc(env(safe-area-inset-top) + var(--gap-m));
 }
-h1 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; }
+h1 { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; }
 #status { flex-basis: 100%; margin-top: var(--gap-s); font-size: 13.5px; }
 
 .reviewing { padding-bottom: env(safe-area-inset-bottom); }
@@ -118,7 +123,7 @@ button, summary {
   padding: 0; border-radius: var(--radius-s); color: var(--text-2);
 }
 #theme svg {
-  width: 22px; height: 22px; fill: none; stroke: currentColor;
+  width: 20px; height: 20px; fill: none; stroke: currentColor;
   stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
 }
 #theme .moon, [data-theme="light"] #theme .sun { display: none; }
@@ -145,6 +150,7 @@ button, summary {
 @media (min-width: 761px) { #guide { display: none; } }
 
 #screen { display: flex; flex-direction: column; min-width: 0; }
+.player-column { display: contents; }
 #mount { display: contents; }
 #screen video {
   /* 使用浏览器已处理旋转和像素比例的固有画幅。空间不足时只收缩播放区。 */
@@ -162,34 +168,41 @@ button, summary {
 }
 
 main > ul { list-style: none; margin: 0; padding: 0 var(--gutter); background: transparent; }
-main > ul li { background: var(--surface); border: 1px solid var(--border-strong); border-bottom: 0; }
+main > ul li { background: var(--surface); border: 1px solid var(--border); border-bottom: 0; }
 main > ul li + li { border-top: 1px solid var(--border); }
-main > ul li:last-child { border-bottom: 1px solid var(--border-strong); }
+main > ul li:last-child { border-bottom: 1px solid var(--border); }
 main > ul > li:first-child { border-radius: var(--radius-m) var(--radius-m) 0 0; }
 main > ul > li:last-child  { border-radius: 0 0 var(--radius-m) var(--radius-m); }
 
 main > ul button {
-  display: block; box-sizing: border-box; width: 100%;
-  min-height: 52px; padding: 13px var(--gap-l);
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 18px;
+  align-items: center; gap: var(--gap-m); box-sizing: border-box; width: 100%;
+  min-height: 52px; padding: 12px var(--gap-m);
+  transition: var(--transition);
   border: 0; background: transparent; color: var(--text-1);
   font-size: 15px; line-height: 1.45; text-align: left;
   overflow-wrap: anywhere; white-space: pre-wrap;
   cursor: pointer; touch-action: manipulation;
 }
 @media (hover: hover) {
-  main > ul button:hover { background: var(--surface-2); transition: var(--transition); }
+  main > ul button:hover { background: var(--surface-2); }
+  main > ul button:hover svg { color: var(--accent-text); }
+}
+main > ul svg {
+  width: 100%; fill: none; stroke: currentColor; stroke-width: 1.75;
+  stroke-linecap: round; stroke-linejoin: round; color: var(--text-2);
 }
 main > ul button[aria-current="true"] {
   background: var(--accent-tint);
   color: var(--accent-text);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--focus);
 }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 #empty { padding: 16vh var(--gutter) 10vh; padding: 16svh var(--gutter) 10svh; text-align: center; }
 #empty strong { display: block; font-size: 15px; font-weight: 600; color: var(--text-1); }
-#empty span   { display: block; margin-top: var(--gap-s); font-size: 13px; color: var(--text-3); }
+#empty span   { display: block; margin-top: var(--gap-s); font-size: 13px; color: var(--text-2); }
 
 
 main > ul > li:only-child { border-radius: var(--radius-m); }
@@ -210,7 +223,8 @@ main > ul > li > button { border-radius: inherit; font-family: inherit; }
 summary { color: var(--text-2); list-style: none; }
 summary::-webkit-details-marker { display: none; }
 #bar .menu {
-  position: absolute; top: calc(100% + 4px); right: 0; min-width: 120px;
+  position: absolute; top: calc(100% + 4px); right: 0; width: var(--menu-width);
+  display: flex; align-items: center;
   background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: var(--radius-s); box-shadow: var(--shadow-sm);
   scroll-margin-bottom: env(safe-area-inset-bottom);
@@ -221,62 +235,99 @@ summary::-webkit-details-marker { display: none; }
   content: ""; position: absolute; top: calc(100% + 1px); right: 0;
   width: 1px; height: env(safe-area-inset-bottom); pointer-events: none;
 }
-#info { display: block; width: 100%; padding: 0 var(--gap-m); border-radius: 6px; }
+#bar .menu button { flex: 1; font-size: 14px; padding: 0 4px; border-radius: 6px; white-space: nowrap; }
+#restart { border-left: 1px solid var(--border); }
+#bar .menu, .note-options { box-sizing: border-box; }
+.note-options { max-height: 80dvh; overflow-y: auto; }
+.note-options button + button { border-top: 1px solid var(--border); }
+#bar .menu button, #notes .note-options button { font-weight: 500; color: var(--text-1); }
 @media (hover: hover) {
-  #info:hover { background: var(--surface-2); }
+  #bar .menu button:hover, #skip button:hover { background: var(--surface-2); }
 }
-#info:active, main > ul button:active, #guide button:active, #close:active { background: var(--active); }
+#bar .menu button:is(:active,.is-pressed), main > ul button:active, #guide button:active, #close:active { background: var(--active); }
 
 /* 只缩放内层，外层保留整列的点击范围和键盘焦点框。 */
 .bar-action {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   box-sizing: border-box; width: 100%; min-height: 44px;
-  border: 1px solid var(--tone-info-border); border-radius: var(--radius-s);
-  background: var(--accent-tint); color: var(--bar-action-text); font-weight: 600;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text-1); font-weight: 500;
   pointer-events: none; -webkit-user-select: none; user-select: none;
   transition: transform 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out;
 }
 .bar-action svg {
-  display: block; width: 17px; height: 17px; fill: none; stroke: currentColor;
+  display: block; width: 18px; height: 18px; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 @media (hover: hover) and (pointer: fine) {
   :where(#back, summary):hover .bar-action {
-    border-color: var(--accent);
-    background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+    border-color: var(--focus);
+    background-color: var(--accent-tint);
   }
 }
-details[open] .bar-action { border-color: var(--accent); }
+details[open] .bar-action { border-color: var(--focus); }
 .is-pressed .bar-action {
-  background: var(--tone-info-border); border-color: var(--accent);
-  transform: scale(.97); transition-property: transform;
+  background: var(--tone-info-border); border-color: var(--focus);
+  transform: scale(.98); transition-property: transform;
 }
 @media (prefers-reduced-motion: reduce) {
   .bar-action { transition: none; }
   .is-pressed .bar-action { transform: none; }
 }
 
+/* 仅正文滚动，操作区始终留在安全区内。 */
 dialog {
-  box-sizing: border-box; width: min(92vw, 25rem); padding: var(--gutter);
-  background: var(--surface); color: var(--text-1); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-m); max-height: 80vh; max-height: 80svh; overflow: auto;
+  --dialog-width: 540px;
+  box-sizing: border-box; position: fixed; margin: auto; inset: 0;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: min(var(--dialog-width), 100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: 85vh;
+  max-height: min(85dvh, 100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0; background: var(--surface); color: var(--text-1);
+  border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm);
+  font-size: 15px; overflow: auto; overscroll-behavior: contain;
 }
+dialog[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
 dialog::backdrop { background: var(--backdrop); }
-dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
-#params { white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; line-height: 1.8; font-variant-numeric: tabular-nums; }
-#params .source-note { color: var(--text-3); }
-#close { width: 100%; background: var(--accent-tint); border-radius: var(--radius-s); margin-top: var(--gap-m); }
+dialog h2 { margin: 0; padding: 16px; font-size: 16px; font-weight: 600; border-bottom: 1px solid var(--border); }
+.dialog-content, #params {
+  min-width: 0; overflow: auto; padding: 16px; overflow-wrap: anywhere;
+  overscroll-behavior: contain; white-space: pre-wrap;
+}
+div.dialog-content { white-space: normal; }
+#params { white-space: pre-line; font-size: 14px; line-height: 1.8; font-variant-numeric: tabular-nums; }
+#params .source-note { color: var(--text-2); }
+#confirm-dialog { --dialog-width: 420px; }
+dialog .note-actions { padding: 12px 16px; border-top: 1px solid var(--border); }
+dialog button { min-width: 88px; border-radius: var(--radius-s); padding: 0 10px; font-size: 14px; }
+#confirm-accept { background: var(--tone-error-bg); color: var(--tone-error); border: 1px solid currentColor; font-weight: 600; }
+#confirm-accept:is(:hover,:active) { background: var(--tone-error); color: var(--surface); }
+#confirm-accept:focus-visible { outline-offset: 2px; }
+#copy-help[data-failed="true"] { color: var(--tone-error); }
+@media (max-height: 460px) {
+  dialog h2, dialog .note-actions, .dialog-content, #params { padding-block: 8px; }
+}
 
-/* 备注在操作条之后自然溢出到页面滚动区，不参与视频的可用高度分配。 */
-.notes-flow { flex: 0 0 0; min-height: 0; }
+/* 快速定位和备注随文档滚动，不参与视频的可用高度分配。 */
+.notes-flow { flex: 0 0 0; min-width: 0; min-height: 0; }
+.skip-flow { flex: 0 0 0; min-height: 0; }
+#skip { display: flex; justify-content: center; gap: var(--gap-m); padding-top: var(--gap-s); }
+#skip button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 96px; border: 0; border-radius: var(--radius-s);
+  color: var(--text-1); font-size: 14px; font-variant-numeric: tabular-nums;
+}
+#skip button:is(:active,.is-pressed) { background: var(--tone-info-border); }
+.notes-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+#notes #copy-pending { color: var(--text-1); }
+#copy-hint:not(:empty) { color: var(--text-2); padding: 6px 12px; font-size: 13px; }
+#copy-help { font-size: 14px; color: var(--text-2); }
+#copy-text { -webkit-user-select: text; user-select: text; max-height: 32svh; margin-bottom: 0; font-variant-numeric: tabular-nums; }
 #notes {
-  margin: var(--gap-m) var(--gutter) 0;
+  margin: calc(52px + var(--gap-m)) var(--gutter) 0;
   padding: 10px 0 calc(24px + env(safe-area-inset-bottom) + var(--keyboard-space, 0px));
   border-top: 1px solid var(--border); font-size: 14px; overflow-wrap: anywhere;
-  --note-fill: var(--accent);
-  --note-ink: var(--bg);
 }
-[data-theme="light"] #notes { --note-fill: var(--accent-text); --note-ink: var(--surface); }
 .notes-heading, .note-caption, .note-actions, #note-error, #note-problem {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-s);
 }
@@ -289,35 +340,50 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
   padding: 0 var(--gap-m); border-radius: var(--radius-s); font-size: 14px;
   white-space: nowrap; color: var(--text-2);
 }
-#notes svg {
+#notes svg, #skip svg {
   flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
 }
 #notes button > span { pointer-events: none; }
-#notes :is(#note-add, #note-save) { background: var(--note-fill); color: var(--note-ink); font-weight: 600; }
-#notes :is(#note-add, #note-save):focus-visible { outline-color: var(--note-ink); outline-offset: -4px; }
+:is(#notes, #copy-dialog) :is(#note-add, #note-save, #copy-manual) { background: var(--accent-fill); color: var(--accent-fill-text); font-weight: 600; }
+:is(#notes, #copy-dialog) :is(#note-add, #note-save, #copy-manual):focus-visible { outline-color: var(--accent-fill-text); outline-offset: -4px; }
 #notes #note-add { padding-inline: 14px; }
 #notes #note-error button { color: var(--accent-text); font-weight: 600; }
-#notes button:disabled { opacity: .55; cursor: default; }
+#notes button:disabled { cursor: not-allowed; color: var(--text-2); }
+#notes :is(#note-save,#note-add,#copy-pending):disabled { outline: 1px dashed var(--border-strong); outline-offset: -1px; }
+#notes button:disabled svg { opacity: .65; }
 @media (hover: hover) {
   #notes button:enabled:hover, #unsaved button:hover { background-color: var(--surface-2); }
-  #notes :is(#note-add, #note-save):enabled:hover { background: color-mix(in srgb, var(--note-fill) 90%, var(--note-ink)); }
+  :is(#notes, #copy-dialog) :is(#note-add, #note-save, #copy-manual):enabled:hover { background: color-mix(in srgb, var(--accent-fill) 90%, #000); }
   #notes .note-time:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 #notes button:enabled:is(:active,.is-pressed), #unsaved button:active { background-color: var(--tone-info-border); }
-#notes :is(#note-add, #note-save):enabled:is(:active,.is-pressed) {
-  background: color-mix(in srgb, var(--note-fill) 82%, var(--text-1));
+:is(#notes, #copy-dialog) :is(#note-add, #note-save, #copy-manual):enabled:is(:active,.is-pressed) {
+  background: color-mix(in srgb, var(--accent-fill) 80%, #000);
 }
 #note-status:not(:empty) {
   position: fixed; z-index: 5; pointer-events: none;
   left: env(safe-area-inset-left); right: env(safe-area-inset-right);
   bottom: calc(16px + env(safe-area-inset-bottom)); margin-inline: auto;
   width: fit-content; max-width: 80%; padding: 8px 16px;
-  background: var(--text-1); color: var(--bg); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--text-1); border-radius: var(--radius-s);
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm); font-size: 14px;
 }
-#note-error, #note-problem, #note-feedback, #note-hint[data-invalid], #notes .note-delete { color: var(--tone-error); }
+#note-error, #note-problem, #note-feedback, #note-hint[data-invalid], #notes .note-options .note-delete { color: var(--tone-error); }
 #note-error span, #note-problem span { flex: 1; }
-#note-empty { text-align: center; padding: var(--gap-m) 0; }
+#note-empty { text-align: center; font-size: 14px; padding: 24px 8px; }
+#notes:has(#note-form:not([hidden])) #note-empty { display: none; }
+#note-error, #note-problem {
+  background: var(--tone-error-bg); border-left: 3px solid currentColor; border-radius: 6px;
+  margin-top: 12px; padding: 8px 12px; font-size: 14px;
+}
+#note-error span, #note-problem span { flex-basis: 140px; }
+#notes .note-state[aria-checked="true"] { color: var(--success); }
+#notes .note-state[aria-checked="true"]:is(:active,.is-pressed) { color: var(--text-1); }
+.note-caption { font-size: 14px; font-weight: 600; }
+#note-length { font-size: 13px; }
+#note-text[aria-invalid="true"] { border-color: var(--tone-error); }
+textarea::placeholder { color: var(--text-2); opacity: 1; }
 #note-list { list-style: none; margin: var(--gap-s) 0 0; padding: 0; }
 #note-list li {
   display: grid; grid-template-columns: var(--time-width, max-content) minmax(0,1fr) auto 44px;
@@ -332,15 +398,15 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
 #notes .note-state { padding: 0 4px; font-size: 13px; }
 #notes .note-state svg { width: 20px; height: 20px; }
 .note-state path { visibility: hidden; }
-#notes .note-state[aria-checked="true"] circle { fill: var(--note-fill); stroke: var(--note-fill); }
-#notes .note-state[aria-checked="true"] path { visibility: visible; stroke: var(--note-ink); stroke-width: 2.5; }
+#notes .note-state[aria-checked="true"] circle { fill: var(--success); stroke: var(--success); }
+#notes .note-state[aria-checked="true"] path { visibility: visible; stroke: var(--bg); stroke-width: 2.5; }
 .note-tools { position: relative; }
-#notes .note-more { width: 44px; padding: 0; }
-#notes .note-more svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
-#notes .note-more[aria-expanded="true"] { color: var(--accent-text); background: var(--accent-tint); }
+#notes .note-tools > button { width: 44px; padding: 0; }
+#notes .note-tools > button svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+#notes .note-tools > button[aria-expanded="true"] { color: var(--accent-text); background: var(--accent-tint); }
 .note-options {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 5;
-  width: 120px; padding: 4px; background: var(--surface);
+  width: var(--menu-width); padding: 4px; background: var(--surface);
   border: 1px solid var(--border-strong); border-radius: var(--radius-s); box-shadow: var(--shadow-sm);
   scroll-margin-block: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom));
 }
@@ -350,28 +416,45 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
 .note-actions { justify-content: flex-end; flex-wrap: nowrap; align-items: stretch; }
 /* 给「保存中…」预留宽度，提交时两端的点击区域保持不变。 */
 #note-form .note-actions button { box-sizing: border-box; width: 88px; min-height: 44px; }
-#notes #note-cancel {
+:is(#notes #note-cancel, #copy-dialog #copy-close, #confirm-cancel, #close, #note-problem button, #note-error button) {
   background: var(--surface); color: var(--text-1); border: 1px solid var(--border-strong);
 }
 @media (hover: hover) {
-  #notes #note-cancel:enabled:hover { background: var(--surface-2); border-color: var(--accent); }
+  :is(#notes #note-cancel, #copy-dialog #copy-close, #confirm-cancel, #close, #note-problem button, #note-error button):enabled:hover { background: var(--surface-2); border-color: var(--focus); }
 }
-#notes #note-cancel:enabled:is(:active,.is-pressed) {
-  background: var(--tone-info-border); border-color: var(--accent);
+:is(#notes #note-cancel, #copy-dialog #copy-close, #confirm-cancel, #close, #note-problem button, #note-error button):enabled:is(:active,.is-pressed) {
+  background: var(--tone-info-border); border-color: var(--focus);
 }
-#note-form[aria-busy="true"] #note-save { opacity: 1; cursor: progress; }
+#notes :is(#note-add, #note-save):disabled { color: var(--text-2); background: var(--surface-2); }
 #note-form {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-m);
+  padding: var(--gap-m);
   margin-top: var(--gap-m);
   scroll-margin-block: var(--gap-m) calc(var(--gap-m) + env(safe-area-inset-bottom));
 }
 #unsaved { margin: 0 var(--gutter) var(--gap-m); color: var(--tone-warn); padding: var(--gap-m); background: var(--surface); }
-#note-text, #unsaved-text {
+#note-text, #unsaved-text, #copy-text {
   display: block; box-sizing: border-box; width: 100%; resize: vertical;
   margin: var(--gap-s) 0; padding: 10px; border: 1px solid var(--border-strong);
   background: var(--bg); color: var(--text-1); border-radius: var(--radius-s); font: inherit; font-size: 16px;
 }
-#note-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+#note-text:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
 #note-form p { font-size: 13px; }
+#note-form #note-text { background: var(--surface); padding: 10px 12px; }
+#note-form[aria-busy="true"] #note-save {
+  background: var(--accent-tint); color: var(--accent-text); cursor: progress;
+  border: 1px solid var(--focus); padding-inline: 4px;
+}
+#note-form[aria-busy="true"] #note-save::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+}
+@keyframes reveal-panel { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open], details[open] .menu, .note-options:not([hidden]), #note-status:not(:empty) {
+    animation: reveal-panel 160ms ease-out;
+  }
+  #notes button, dialog button, #bar .menu button, #skip button { transition: background-color 140ms ease-out; }
+}
 #note-form .note-actions { margin-top: var(--gap-s); }
 @media (max-width: 365px) {
   #note-list li { column-gap: 4px; }
@@ -380,6 +463,8 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
 
 /* 矮窗口也要保留桌面顶栏。触屏手机横放时沿用下方的全宽布局。 */
 @media (min-width: 640px) and (pointer: fine), (min-width: 1024px) and (min-height: 541px) {
+  h1 { font-size: 20px; }
+  main > ul button { min-height: 48px; padding: 12px 16px; font-size: 14px; }
   .reviewing main {
     width: calc(100% - 48px); max-width: 1100px;
     box-sizing: border-box;
@@ -389,8 +474,22 @@ dialog h2 { margin: 0 0 var(--gap-m); font-size: 17px; font-weight: 600; }
   .reviewing header, .reviewing #bar { padding-inline: 0; }
   .reviewing #notes { margin-inline: 0; }
   .reviewing #screen video:not(:fullscreen) {
-    max-height: min(75vh, 720px);
+    max-height: min(75vh, 720px); border-radius: var(--radius-s);
   }
+}
+
+/* 两栏共用原有节点。备注随页面滚动，长列表和菜单不产生嵌套滚动区。 */
+@media (min-width: 1280px) and (min-height: 640px) and (pointer: fine) {
+  .reviewing main { max-width: 1400px; }
+  .player-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #screen { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); column-gap: 24px; }
+  .notes-flow { border-left: 1px solid var(--border); padding-left: 20px; }
+  #notes { margin-top: 0; border-top: 0; padding-top: 0; }
+  #note-list li { column-gap: 4px; }
+  #notes .note-state { padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  main > ul button { transition: none; }
 }
 
 @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {

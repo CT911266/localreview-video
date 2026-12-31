@@ -37,16 +37,37 @@ document.addEventListener('DOMContentLoaded', () => {
   const screenArea = document.querySelector('#screen');
   const heading = document.querySelector('header h1');
   const listTitle = heading.textContent;
-  let player, monitoring, notes;
+  let player, monitoring, notes, timeline;
   const unsaved = document.querySelector('#unsaved');
   const copy = unsaved.querySelector('textarea');
-  function discardCopy() {
-    if (!unsaved.hidden && !confirm('备注尚未保存，确定放弃草稿？')) return false;
-    copy.value = '';
-    unsaved.hidden = true;
-    return true;
+  const confirmation = document.querySelector('#confirm-dialog');
+  const accept = document.querySelector('#confirm-accept');
+  // 默认聚焦取消。仅明确点击危险操作才执行，Esc、换片及失效关闭均不提交。
+  function confirmAction(title,message,label,trigger,action) {
+    if (confirmation.open) return;
+    document.querySelector('#confirm-title').textContent = title;
+    document.querySelector('#confirm-message').textContent = message;
+    accept.textContent = label;
+    trigger.focus({preventScroll:true});
+    accept.onclick = ()=>{
+      confirmation.close();
+      action();
+    };
+    confirmation.showModal();
   }
-  unsaved.querySelector('button').onclick = discardCopy;
+  document.querySelector('#confirm-cancel').onclick = ()=>confirmation.close();
+  confirmation.onclose = ()=>{
+    if (!confirmation.open) accept.onclick = null;
+  };
+  function discardCopy(next) {
+    confirmAction('放弃草稿？','视频已变化，放弃后无法恢复未保存的文字。','放弃草稿',
+      unsaved.querySelector('button'),()=>{
+        copy.value = '';
+        unsaved.hidden = true;
+        next?.();
+      });
+  }
+  unsaved.querySelector('button').onclick = ()=>discardCopy(()=>document.querySelector('#theme').focus());
   window.addEventListener('beforeunload', event => {
     if (unsaved.hidden && !notes?.dirty()) return;
     event.preventDefault();
@@ -56,6 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const notice = document.querySelector('#notice');
   const empty = document.querySelector('#empty');
   const list = document.querySelector('main > ul');
+  const entry = document.querySelector('#video-entry').content.firstElementChild;
   const offline = '连接中断，请检查电脑上的审片服务和局域网。';
   let current = null;
   let lastList = '';
@@ -127,13 +149,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   const mount = document.querySelector('#mount');
-  const dialog = document.querySelector('dialog');
+  const dialog = document.querySelector('#info-dialog');
   const settings = document.querySelector('details');
   const params = document.querySelector('#params');
 
   const summary = settings.querySelector('summary');
   // 触屏浏览器可能在抬手后才触发 :active。只同步按压外观，保留原生点击和滚动。
-  for (const control of [document.querySelector('#back'), summary]) {
+  for (const control of document.querySelectorAll('#back, summary, #skip button, #restart')) {
     control.addEventListener('pointerdown', event => {
       if (event.isPrimary && event.button === 0) control.classList.add('is-pressed');
     });
@@ -145,9 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
   settings.addEventListener('toggle', () => {
     if (settings.open) settings.querySelector('.menu').scrollIntoView({ block: 'nearest' });
   });
-  document.addEventListener('click', event => {
-    if (settings.open && !settings.contains(event.target)) settings.open = false;
-  }, true);
+  for (const type of ['pointerdown','click','focusin']) {
+    document.addEventListener(type,event=>{
+      if (settings.open && !settings.contains(event.target)) settings.open = false;
+    },true);
+  }
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !settings.open) return;
     settings.open = false;
@@ -155,8 +179,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function dispose() {
+    confirmation.close();
     monitoring?.abort();
-    notes = null;
+    timeline = notes = null;
     dialog.close?.();
     dialog.removeAttribute('open');
     settings.open = false;
@@ -169,9 +194,16 @@ document.addEventListener('DOMContentLoaded', () => {
     mount.replaceChildren();
   }
 
+  document.querySelector('#restart').onclick = ()=>{
+    settings.open = false;
+    summary.focus({preventScroll:true});
+    timeline?.seek(0,'restart');
+  };
+
   function selectVideo(item) {
     // 只有列表页可以选片，重复触发的点击不能重建正在使用的播放器。
-    if (current || !discardCopy()) return;
+    if (current) return;
+    if (!unsaved.hidden) return discardCopy(()=>selectVideo(item));
     current = {...item};
     const selection = current;
     const signal = (monitoring = new AbortController()).signal;
@@ -197,7 +229,9 @@ document.addEventListener('DOMContentLoaded', () => {
     on('playing', clearLoading);
     on('waiting',()=>{ if (!video.paused) setTone(notice, 'info', '缓冲中…'); });
     video.src = url;
-    notes = reviewNotes(video,selection,signal);
+    const announce = reviewFeedback(signal);
+    timeline = reviewTimeline(video,selection,signal,(text,tone)=>announce(text,tone,'seek'));
+    notes = reviewNotes(video,selection,signal,timeline,announce,confirmAction);
     params.replaceChildren();
     video.play().catch(error => {
       if (signal.aborted || error.name === 'AbortError' || video.error) return;
@@ -207,12 +241,16 @@ document.addEventListener('DOMContentLoaded', () => {
     window.scrollTo(0, 0);
   }
 
-  document.querySelector('#back').onclick = ()=>{
-    if (notes?.dirty() && !confirm('备注尚未保存，确定放弃草稿并返回列表？')) return;
+  const back = document.querySelector('#back');
+  back.onclick = ()=>{
+    if (notes?.dirty()) confirmAction('放弃草稿并返回？','未保存的备注内容将丢失。','放弃草稿',back,returnToList);
+    else returnToList();
+  };
+  function returnToList() {
     const selected = list.querySelector('[aria-current]');
     clearSource('');
     selected?.focus();
-  };
+  }
   document.querySelector('#info').onclick = ()=>{
     if (!current) return;
     settings.open = false;
@@ -246,10 +284,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const fragment = document.createDocumentFragment();
     for (const item of items) {
       const row = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
+      const button = entry.cloneNode(true);
       button.dataset.id = item.id;
-      button.textContent = item.name;
+      button.querySelector('span').textContent = item.name;
       button.onclick = () => selectVideo(item);
       row.append(button);
       fragment.append(row);

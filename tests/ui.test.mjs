@@ -240,14 +240,15 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
   const {video,start,stop}=project(t);
   const root='http://127.0.0.1:18765/';
   await start(18765);
-  const manifest=await (await fetch(root+'manifest.webmanifest')).json();
+  const manifest=await (await fetch(root+'manifest.webmanifest?v=8b97e813')).json();
   assert.equal(manifest.start_url,'/');
-  assert.equal(manifest.short_name,'审片');
+  assert.equal(manifest.name,'审片助手');
+  assert.equal(manifest.short_name,'审片助手');
   assert.equal(manifest.display,'browser');
   assert.equal(manifest.theme_color,'#101116');
-  for(const n of [180,192,512]){
-    const src='/icon-'+n+'.png';
-    if(n!==180) assert.ok(manifest.icons.some(i=>i.src===src && i.sizes===n+'x'+n));
+  for(const n of [48,180,192,512]){
+    const src='/icon-'+n+'.png?v=8b97e813';
+    if(n>=192) assert.ok(manifest.icons.some(i=>i.src===src && i.sizes===n+'x'+n));
     const response=await fetch(new URL(src,root));
     assert.equal(response.status,200);
     const png=Buffer.from(await response.arrayBuffer());
@@ -268,6 +269,11 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
       }).observe(document,{subtree:true,childList:true});
     });
     const home=await desktop.goto(root);
+    assert.equal(await desktop.title(),'审片助手');
+    assert.equal(await desktop.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content'),'审片助手');
+    for(const [rel,path] of [['icon','icon-48.png'],['apple-touch-icon','icon-180.png'],['manifest','manifest.webmanifest']]){
+      assert.equal(await desktop.locator('link[rel="'+rel+'"]').getAttribute('href'),'/'+path+'?v=8b97e813');
+    }
     assert.match(home.headers()['content-security-policy'],/^default-src 'self';/);
     assert.equal(await desktop.locator('script:not([src])').count(),0);
     await checkTheme(desktop,'light');

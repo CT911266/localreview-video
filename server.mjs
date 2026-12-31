@@ -20,6 +20,7 @@ const pipe = '\\\\.\\pipe\\lan-video-review-' + key;
 const identity = 'video-review-p1/' + key;
 const servers = [];
 const assets = new Map([
+  ['/icon-48.png', ['icon-48.png', 'image/png']],
   ['/icon-180.png', ['icon-180.png', 'image/png']],
   ['/icon-192.png', ['icon-192.png', 'image/png']],
   ['/icon-512.png', ['icon-512.png', 'image/png']],
@@ -30,6 +31,11 @@ const assets = new Map([
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
 ]);
+
+// 带版本号的图标和清单仍须匹配静态资源白名单。
+for (const path of ['/icon-48.png', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest']) {
+  assets.set(path + '?v=8b97e813', assets.get(path));
+}
 
 function allowed(req, { address, subnet }) {
   const ip = req.socket.remoteAddress;

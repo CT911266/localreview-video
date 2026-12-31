@@ -8,10 +8,10 @@ import { randomUUID } from 'node:crypto';
 import { discover, preferred, privateIP, changed } from './network.mjs';
 import { probe, stopProbes } from './probe.mjs';
 import { fileURLToPath } from 'node:url';
-import { listVideos, sendVideo } from './media.mjs';
-import { handleNotes, drainNotes } from './notes.mjs';
+import { checkRoot, listVideos, sendVideo, onVideoSeen } from './media.mjs';
+import { handleFrames, handleNotes, drainNotes, startupGC, observed } from './notes.mjs';
 
-let port;
+let port, ready = false;
 const health = randomUUID();
 const configFile = new URL('./review.local.json', import.meta.url);
 const root = await realpath(fileURLToPath(new URL('.', import.meta.url)));
@@ -27,14 +27,20 @@ const assets = new Map([
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json']],
   ['/playback.js', ['playback.js','text/javascript']],
   ['/notes.js', ['notes.js','text/javascript']],
+  ['/frame-worker.js', ['frame-worker.js','text/javascript']],
   ['/', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
 ]);
 
-// 带版本号的图标和清单仍须匹配静态资源白名单。
-for (const path of ['/icon-48.png', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest']) {
-  assets.set(path + '?v=8b97e813', assets.get(path));
+// 白名单路由均为 ASCII 明文。先检查原始目标，绝不折叠点段或解码路径。
+function routePath(target) {
+  const [path] = target.split('?',1);
+  if (!/^\/[a-zA-Z0-9_./-]*$/.test(path) || path.includes('//') ||
+      path.split('/').some(part=>part==='.' || part==='..') || /[#\\]/.test(target)) return null;
+  try { decodeURIComponent(target.slice(path.length)); }
+  catch { return null; }
+  return path;
 }
 
 function allowed(req, { address, subnet }) {
@@ -64,28 +70,41 @@ async function handle(req, res, iface) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'");
   try {
     if (!allowed(req, iface)) return reply(res, 403, '仅允许本机与同一局域网的同源访问。');
-    if (req.url.startsWith('/api/notes/')) {
-      return reply(res, 200, JSON.stringify(await handleNotes(req,res)), 'application/json');
+    const path = routePath(req.url);
+    if (!path && req.url.startsWith('/api/notes/')) return reply(res,400,'备注地址或版本无效。');
+    if (!path) return reply(res,404,'没有找到该资源。');
+    if (path === '/health' && iface.address === '127.0.0.1' && ['GET','HEAD'].includes(req.method))
+      return reply(res, 200, health);
+    if (!ready) return reply(res,503,'服务正在启动或停止。');
+    if (path.startsWith('/api/frames/')) {
+      const image = await handleFrames(req,res,path);
+      if (!image) return reply(res,204,'');
+      res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':image.length});
+      return res.end(image);
+    }
+    if (path.startsWith('/api/notes/')) {
+      return reply(res, 200, JSON.stringify(await handleNotes(req,res,path)), 'application/json');
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.setHeader('Allow', 'GET, HEAD');
       return reply(res, 405, '只允许读取。');
     }
-    if (req.url === '/health' && iface.address === '127.0.0.1') return reply(res, 200, health);
-    const info = /^\/api\/info\/([a-f0-9]{64})\/([a-f0-9]{64})$/.exec(req.url);
+    const info = /^\/api\/info\/([a-f0-9]{64})\/([a-f0-9]{64})$/.exec(path);
     if (info) {
       if (req.method !== 'GET' || req.headers['x-review'] !== 'info') return reply(res, 403, '仅限页面内查询。');
       return reply(res, 200, JSON.stringify(await probe(info[1],info[2])), 'application/json');
     }
-    const asset = assets.get(req.url);
+    const asset = assets.get(path);
     if (asset) {
       const body = await readFile(new URL('./public/' + asset[0], import.meta.url));
       return reply(res, 200, body, asset[1]);
     }
-    if (req.url === '/api/videos') {
-      return reply(res, 200, JSON.stringify(await listVideos()), 'application/json');
+    if (path === '/api/videos') {
+      const items = await listVideos();
+      await observed(items);
+      return reply(res, 200, JSON.stringify(items), 'application/json');
     }
-    const media = /^\/media\/([a-f0-9]{64})\/([a-f0-9]{64})$/.exec(req.url);
+    const media = /^\/media\/([a-f0-9]{64})\/([a-f0-9]{64})$/.exec(path);
     if (media) return await sendVideo(req, res, media[1], media[2]);
     reply(res, 404, '没有找到该资源。');
   } catch (error) {
@@ -163,7 +182,7 @@ async function start() {
   catch (e) { if (e.code !== 'ENOENT') throw new Error('无法读取 review.local.json，请检查 JSON 及权限。'); }
   const flag = process.argv.indexOf('--port');
   port = validPort(flag >= 2 ? process.argv[flag+1] : process.env.REVIEW_PORT ?? saved.port ?? 8080);
-  await listVideos();
+  await checkRoot();
   const items = await discover().catch(() => {
     console.warn('物理网卡查询失败，请检查 Get-NetAdapter。');
     return [];
@@ -217,16 +236,25 @@ async function start() {
       socket.end('审片服务已停止。');
     });
   });
-  async function shutdown() {
+  let stopping;
+  function shutdown() {
+    return stopping ??= finish();
+  }
+  async function finish() {
     if (!control.listening) return;
-    control.close();
+    ready = false;
     stopProbes();
     await closeWeb();
     await drainNotes();
+    control.close();
     console.log('审片服务已停止。');
   }
   await listen(control, pipe);
   for (const signal of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.once(signal, shutdown);
+  console.log('备注维护：'+await startupGC());
+  if (stopping) return;
+  onVideoSeen(observed);
+  ready = true;
   const next = { ...saved, port };
   if (lan) Object.assign(next,{guid:lan.guid,address:lan.address});
   if (changed(saved,lan?.address,port))

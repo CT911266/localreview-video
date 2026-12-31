@@ -33,3 +33,9 @@ review.*.tmp
 *.7z
 Thumbs.db
 .DS_Store
+/frames/
+*.bak
+*.bak.*
+/backups/
+/backup/
+/playwright-report/

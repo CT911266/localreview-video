@@ -120,6 +120,11 @@
             <textarea id="note-text" required rows="3" aria-describedby="note-length note-hint note-feedback"
               placeholder="写下需要修改的内容"></textarea>
             <p id="note-hint"></p>
+            <div id="frame-choice" hidden>
+              <label><input type="checkbox" id="attach-frame" disabled>附上当前画面</label>
+              <span id="frame-hint" role="status"></span>
+              <img id="frame-draft" alt="锁定画面" hidden>
+            </div>
             <p id="note-feedback" role="alert"></p>
             <div class="note-actions">
               <button id="note-cancel" type="button">取消</button>
@@ -161,6 +166,13 @@
           <div class="note-actions"><button id="close" autofocus>关闭</button></div>
         </div>
       </dialog>
+      <dialog id="frame-dialog" aria-labelledby="frame-title">
+        <div class="info-panel">
+          <h2 id="frame-title">备注截图</h2>
+          <div class="frame-view"><img alt="备注画面"><span role="status"></span></div>
+          <div class="note-actions"><button id="frame-close" type="button" aria-label="关闭截图预览" autofocus>关闭</button></div>
+        </div>
+      </dialog>
       <dialog id="copy-dialog" aria-labelledby="copy-title">
         <h2 id="copy-title">复制待处理备注</h2>
         <div class="dialog-content">
@@ -185,7 +197,7 @@
     <template id="video-entry">
       <button type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>
-        <span class="video-text"><span class="video-name"></span><span class="video-meta"></span></span>
+        <span class="video-text"><span class="video-name"></span><span class="video-folder"></span><span class="video-meta"></span></span>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg>
       </button>
     </template>

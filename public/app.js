@@ -218,21 +218,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Safari 工具栏、缩放或主屏幕启动可能改变可见区域，使用布局视口内的实际偏移。
-  function syncInfoViewport() {
+  function syncViewport(panel) {
     const view = window.visualViewport;
-    dialog.style.width = (view?.width || window.innerWidth) + 'px';
-    dialog.style.setProperty('--view-height', (view?.height || window.innerHeight) + 'px');
-    dialog.style.left = (view?.offsetLeft || 0) + 'px';
-    dialog.style.top = (view?.offsetTop || 0) + 'px';
+    panel.style.width = (view?.width || window.innerWidth) + 'px';
+    panel.style.setProperty('--view-width',panel.style.width);
+    panel.style.setProperty('--view-height', (view?.height || window.innerHeight) + 'px');
+    panel.style.left = (view?.offsetLeft || 0) + 'px';
+    panel.style.top = (view?.offsetTop || 0) + 'px';
   }
-  for (const type of ['resize', 'scroll']) {
-    window.visualViewport?.addEventListener(type, () => {
-      if (dialog.open) syncInfoViewport();
-    });
+  function syncOpenPanels() {
+    for (const panel of document.querySelectorAll('#info-dialog[open], #frame-dialog[open]')) syncViewport(panel);
   }
-  window.addEventListener('resize', () => {
-    if (dialog.open) syncInfoViewport();
-  });
+  for (const type of ['resize','scroll']) window.visualViewport?.addEventListener(type,syncOpenPanels);
+  window.addEventListener('resize',syncOpenPanels);
 
   function selectVideo(item) {
     // 只有列表页可以选片，重复触发的点击不能重建正在使用的播放器。
@@ -241,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
     current = {...item};
     const selection = current;
     const signal = (monitoring = new AbortController()).signal;
-    heading.textContent = item.name;
+    heading.textContent = item.name.split('/').at(-1);
     document.body.classList.add('reviewing');
     screenArea.hidden = false;
     setTone(notice, 'info', '正在加载…');
@@ -265,7 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
     video.src = url;
     const announce = reviewFeedback(signal);
     const timeline = reviewTimeline(video,selection,signal,(text,tone)=>announce(text,tone,'seek'));
-    notes = reviewNotes(video,selection,signal,timeline,announce,confirmAction);
+    notes = reviewNotes(video,selection,signal,timeline,announce,confirmAction,syncViewport);
     params.replaceChildren();
     video.play().catch(error => {
       if (signal.aborted || error.name === 'AbortError' || video.error) return;
@@ -293,13 +291,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!current.infoRequested) {
       const selection = current;
       selection.infoRequested = true;
-      params.textContent = '正在读取源文件…';
-      inspectSource(player,mediaURL(selection),monitoring.signal,params).then(ok=>{
+      const content = document.createElement('div');
+      content.textContent = '正在读取源文件…';
+      params.replaceChildren(content);
+      if (selection.name.includes('/')) {
+        const path = document.createElement('div');
+        path.className = 'source-path';
+        path.textContent = '相对路径  '+selection.name;
+        params.prepend(path);
+      }
+      inspectSource(player,mediaURL(selection),monitoring.signal,content).then(ok=>{
         if (!ok) selection.infoRequested = false;
       });
     }
     params.scrollTop = 0;
-    syncInfoViewport();
+    syncViewport(dialog);
     if (dialog.showModal) dialog.showModal();
     else dialog.open = true;
   };
@@ -323,7 +329,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('li');
       const button = entry.cloneNode(true);
       button.dataset.id = item.id;
-      button.querySelector('.video-name').textContent = item.name;
+      const parts = item.name.split('/');
+      button.querySelector('.video-name').textContent = parts.pop();
+      button.querySelector('.video-folder').textContent = parts.join('/');
       button.querySelector('.video-meta').textContent =
         [formatModified(item.mtime, year), formatFileSize(item.size)].filter(Boolean).join(' · ');
       button.onclick = () => selectVideo(item);

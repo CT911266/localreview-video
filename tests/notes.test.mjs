@@ -45,13 +45,13 @@ test('N07–N12、N15 备注事务、版本边界、存储故障与访问限制'
     req.write(' '.repeat(16384));
     req.end(' ');
   }),413);
-  for (const suffix of ['?path=video','/../bad','/%2e%2e%2fx','/abc']) await check(send('POST',first,url+suffix),400);
+  for (const suffix of ['/../bad','/%2e%2e%2fx','/abc']) await check(send('POST',first,url+suffix),400);
   for (const method of ['PATCH','DELETE','PUT','HEAD','OPTIONS']) await check(send(method,undefined),405);
   for (const route of ['/api/videos','/','/notes.js','/api/info/','/media/'+item.id+'/'+item.version])
     await check(send('POST',first,root+route),405);
   await check(fetch(root+'/review.notes.local.json'),404);
   assert.ok(!existsSync(db));
-  const [saved] = await check(send('POST',first));
+  const [saved] = await check(send('POST',first,url+'?path=video'));
   assert.equal(saved.text,'首条\n🙂');
   assert.equal(saved.revision,1);
   const same = create('相同请求');

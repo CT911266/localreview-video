@@ -1,7 +1,6 @@
 <p align="center"><img src="assets/logo.png" alt="LocalReview logo" width="96"></p>
 
-<h1 align="center">LocalReview · Video Review Assistant</h1>
-
+<h1 align="center">LocalReview · Video Review Assistant · 1.3.0</h1>
 
 [简体中文](README.md) | English | [Changelog (Chinese)](CHANGELOG.md)
 
@@ -9,7 +8,7 @@ Run LocalReview on a Windows PC and play original videos in a phone or desktop b
 
 ## Features
 
-- Automatically detects added, updated, and deleted video files. The most recently modified files appear first. Select any part of a row to play the video.
+- Scans `video/` and its subfolders automatically. The list shows modification times, file sizes and folder names, newest first. Select any part of a row to play the video.
 - Plays original video files directly with the browser's native player, including seeking and fullscreen playback.
 - Adapts to landscape, portrait, and other video aspect ratios, with light and dark modes. Review notes appear beside the video on wide desktop screens and below it on phones and in smaller windows.
 - Notes sync both ways between phones and computers viewing the same video version. Visible pages update about every four seconds.
@@ -37,9 +36,11 @@ Previews show the actual interface. File names and note text have been replaced 
 ## Quick start
 
 1. Install Node.js 22 or later (FFprobe is optional).
-2. Create a folder named `video` in the project root and place your videos inside.
+2. Create a folder named `video` in the project root and place videos inside it or its subfolders. Open Settings → Video Information during playback to see the full relative path.
 3. Double-click `开始审片.cmd` (Start Review), connect your phone to the same local network, and open the local URL shown in the command window.
 4. When finished, close the command window or double-click `结束审片.cmd` (Stop Review).
+
+On Windows you can also use `npm start` or confirm a port change with `npm start -- --port N`.
 
 If prompted to select a trusted network adapter, select the current Wi-Fi or Ethernet connection; pressing Enter without a selection permits PC-only access. Use the LAN URL shown in the launcher on your phone. The current app interface and launcher filenames are in Simplified Chinese.
 
@@ -51,10 +52,15 @@ If prompted to select a trusted network adapter, select the current Wi-Fi or Eth
 
 ## Review notes
 
-- Select 添加备注 (Add note) in the review notes section to pause and capture the current time. Enter 1–500 characters and select 保存 (Save). Resume playback manually after saving or canceling.
-- Select a purple timestamp to jump to that moment. Use the circular checkbox to resolve or reopen a note, or ⋯ to edit its text or delete it. Check the timestamp and text before confirming deletion. If you return to the list with unsaved changes, the app asks whether to discard them.
-- Select ⋯ next to 审片备注 (Review notes), then 复制待处理备注 (Copy unresolved notes). The list includes saved, unresolved notes for this version in time order. A warning appears if sync fails. On plain HTTP or when clipboard access is denied, tap 复制 (Copy) in the dialog to copy the entire list. If copying fails, select the text and use the system copy menu. Tap 关闭 (Close) or press Esc to return to your notes.
-- Notes are stored in `review.notes.local.json` on the host PC and survive restarts. Replacing a video starts a new list and leaves the old notes on disk.
+- Select 添加备注 (Add note) to pause and lock the timestamp. Enter 1–500 characters, optionally check 附上当前画面 (Attach current frame), then select 保存 (Save). Seeking keeps the original still. Canceling uploads nothing. Exit Safari’s native full screen first.
+- Select a thumbnail to enlarge it. Tap 关闭 (Close) on phones or use × or Esc on desktop. Stills are compressed JPEGs up to 1600 pixels on the long side. Check HDR colors against the original. If a still fails, the message tells you whether the text was saved.
+- Select a timestamp to jump back, the circle to resolve or reopen a note, or ⋯ to edit text or delete a note. Editing keeps the still. In the section menu, select 复制待处理备注 (Copy unresolved notes) for a time-ordered text list. If needed, select 复制 (Copy) in the dialog.
+
+### Storage and backups
+
+Moving, renaming or replacing a video starts separate notes and playback progress. At startup, the app backs up and removes old notes only after 30 days of confirmed absence, a complete scan that still finds the version missing, and no unresolved notes.
+
+Stop the service before backing up both `review.notes.local.json` and `frames/`. Automatic backups reference images without embedding them. Deleting notes or removing old groups also removes associated stills. Startup checks for unlinked uploads at least 24 hours old. Keep notes, images and backups private.
 
 ## AI-assisted installation and setup
 
@@ -69,7 +75,7 @@ Please download LocalReview from https://github.com/CT911266/localreview-video, 
 - Recognized formats: MP4, M4V, MOV, MKV, and WebM. Actual playback depends on the browser and device's decoding capabilities. MP4 (H.264 + AAC) is recommended for broad compatibility.
 - When exporting a new MP4, consider enabling web optimization, streaming playback, or Fast Start (faststart) in your editing software to move the `moov` index to the beginning of the file and reduce requests to the end of the file during startup.
 - Original files are not transcoded, compressed, or modified. High-bitrate videos require sufficient local network bandwidth.
-- Any device with access to the service can watch videos and read or change notes. Keep the local notes file private.
+- Any device with access to the service can watch videos and view attached stills and read or change notes. Keep the local notes file private.
 - Use only on a trusted local network. Do not expose the service port to the public internet. If your phone cannot connect, check Wi-Fi, router client isolation, proxy settings, the port, and firewall.
 - If the address and port remain the same, your existing phone shortcut can still be used after restarting the service.
 

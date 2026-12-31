@@ -47,10 +47,16 @@ async function client(browser,root,viewport,errors) {
     assert.equal(await page.textContent('#note-status'),'备注已保存');
   }
   async function capture(seconds,play=false) {
-    await page.evaluate(async ([s,play])=>{
-      original.currentTime=s;
-      if (play) await original.play();
-    },[seconds,play]);
+    if (play) {
+      // 先完成滚动与定位，避免把自动化等待按钮可操作的时间算入播放时间。
+      await page.locator('#note-add')[viewport?'tap':'click']({trial:true});
+      await page.evaluate(async s=>{
+        original.pause();
+        original.currentTime=s;
+        if (original.seeking) await new Promise(resolve=>original.addEventListener('seeked',resolve,{once:true}));
+        await original.play();
+      },seconds);
+    } else await page.evaluate(s=>{ original.currentTime=s; },seconds);
     await click('#note-add');
     return page.evaluate(()=>{const t=original.currentTime;original.currentTime=3;return [t,original.paused];});
   }
@@ -108,6 +114,12 @@ async function operations(c,peer,label) {
   if (!viewport) {
     await page.focus('#note-add');
     await page.keyboard.press('Enter');
+    // 等候异步编码完成，按真实表单顺序验证新增控件和原有取消操作。
+    await page.locator('#attach-frame:enabled').waitFor();
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(()=>document.activeElement.id==='attach-frame'));
+    await page.keyboard.press('Space');
+    assert.ok(await page.isVisible('#frame-draft'));
     await page.keyboard.press('Tab');
     assert.ok(await page.evaluate(()=>document.activeElement.id==='note-cancel'));
     await page.keyboard.press('Space');

@@ -86,7 +86,8 @@ test('原画、探测、访问控制与 Chrome 播放',async t=>{
     assert.deepEqual(Buffer.from(await res.arrayBuffer()),before.subarray(start,end));
   }
   assert.equal((await get(path,{headers:{range:'bytes=99-1'}})).status,416);
-  for(const p of ['/server.mjs','/review.local.json','/media/..%2fserver.mjs','/api/info/C:/','/api/info/../../server.mjs',path+'?cmd=bad']) assert.equal((await get(p)).status,404);
+  for(const p of ['/server.mjs','/review.local.json','/media/..%2fserver.mjs','/api/info/C:/','/api/info/../../server.mjs']) assert.equal((await get(p)).status,404);
+  assert.deepEqual(Buffer.from(await (await get(path+'?cmd=bad')).arrayBuffer()),before);
   const probePath = path.replace('/media/','/api/info/');
   assert.equal((await get(probePath)).status,403);
   assert.equal((await get(probePath,{headers:{'X-Review':'info',Origin:'https://example.org'}})).status,403);
@@ -98,7 +99,7 @@ test('原画、探测、访问控制与 Chrome 播放',async t=>{
     }).on('error',reject);
   });
   assert.equal(denied,403);
-  assert.equal((await get(probePath+'?path=bad',{headers:{'X-Review':'info'}})).status,404);
+  assert.equal((await get(probePath+'?path=bad',{headers:{'X-Review':'info'}})).status,200);
   const [source,mkv,duplicate] = await Promise.all([info(name),info('34.MKV'),info(name)]);
   assert.deepEqual(duplicate,source);
   console.log(source);

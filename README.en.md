@@ -31,7 +31,6 @@ Run LocalReview on a Windows PC and play original videos in a phone or desktop b
 
 ![Windows split-pane review interface](assets/previews/windows-player.png)
 
-Previews show the actual interface. File names and note text have been replaced with examples, and address bars and personal information have been removed.
 
 ## Quick start
 

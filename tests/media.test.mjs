@@ -6,6 +6,7 @@ import {readdirSync,writeFileSync,statSync,readFileSync,linkSync,symlinkSync,unl
 import {join} from 'node:path';
 import {get as request} from 'node:http';
 import {chromium} from 'playwright-core';
+import {createHash} from 'node:crypto';
 
 async function openInfo(page) {
   await page.locator('summary').click();
@@ -43,6 +44,17 @@ test('原画、探测、访问控制与 Chrome 播放',async t=>{
   const list = async()=> (await get('/api/videos')).json();
   const items = await list();
   assert.equal(items.length,11);
+  let previousFile;
+  for (const item of items) {
+    const s=statSync(file(item.name),{bigint:true});
+    assert.equal(item.mtime,Number(s.mtimeMs));
+    assert.equal(item.size,Number(s.size));
+    assert.equal(item.version,createHash('sha256').update(
+      [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join('-')).digest('hex'));
+    if (previousFile) assert.ok(previousFile.time>s.mtimeNs ||
+      (previousFile.time===s.mtimeNs && previousFile.name<item.name));
+    previousFile={time:s.mtimeNs,name:item.name};
+  }
   const url = n=>{ const m = items.find(i=>i.name===n); return '/media/'+m.id+'/'+m.version; };
   const info = async n=>{
     const res = await get(url(n).replace('/media/','/api/info/'),{headers:{'X-Review':'info'}});
@@ -150,7 +162,7 @@ test('原画、探测、访问控制与 Chrome 播放',async t=>{
     await p.goto(lan);
     const choose = async n=>{
       if (await p.locator('#back').isVisible()) await p.locator('#back').tap();
-      await p.getByRole('button',{name:n,exact:true}).tap();
+      await p.locator('main > ul').getByText(n,{exact:true}).tap();
       assert.equal(await p.locator('h1').textContent(),n);
       assert.ok(await p.locator('main > ul').isHidden());
     };

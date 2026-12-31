@@ -25,7 +25,7 @@ async function client(browser,root,viewport,errors) {
   assert.ok(await page.locator('#notes').isHidden());
   const click = selector=>viewport ? page.locator(selector).tap() : page.locator(selector).click();
   async function choose(name,discard=false) {
-    await page.getByRole('button',{name,exact:true})[viewport?'tap':'click']();
+    await page.locator('main > ul').getByText(name,{exact:true})[viewport?'tap':'click']();
     if (discard) await click('#confirm-accept');
     await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0 && !document.querySelector('#note-add').disabled);
     await page.evaluate(()=>{

@@ -46,14 +46,15 @@ export async function listVideos() {
   for (const name of await names()) {
     try {
       const stat = await inspect(join(root, name));
-      rows.push({ name, id: digest(name), version: version(stat), time: stat.mtimeNs });
+      rows.push({ name, id: digest(name), version: version(stat), time: stat.mtimeNs,
+        mtime: Number(stat.mtimeMs), size: Number(stat.size) });
     } catch (error) {
       if (error.status === 404 || error.code === 'ENOENT') continue;
       throw fail(503, '部分视频无法读取，请检查权限或等待导出完成。');
     }
   }
   rows.sort((a, b) => a.time === b.time ? (a.name < b.name ? -1 : 1) : (a.time > b.time ? -1 : 1));
-  return rows.map(({ name, id, version }) => ({ name, id, version }));
+  return rows.map(({ time, ...item }) => item);
 }
 
 // 每个媒体请求只处理一个字节区间，包括开放末尾和后缀范围。

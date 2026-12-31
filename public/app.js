@@ -33,6 +33,29 @@ function initTheme() {
 
 initTheme();
 
+function formatModified(mtime, currentYear) {
+  if (!Number.isFinite(mtime)) return '';
+  const date = new Date(mtime);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  const year = date.getFullYear();
+  const prefix = year === currentYear ? '' : String(year).padStart(4, '0') + '-';
+  return prefix + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' +
+    pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+function formatFileSize(size) {
+  if (!Number.isFinite(size) || size < 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let unit = 0;
+  // 按显示精度判断进位，避免出现 1024.0 KB。
+  while (unit < units.length - 1 && Math.round(size * 10) / 10 >= 1024) {
+    size /= 1024;
+    unit++;
+  }
+  return size.toFixed(unit === 0 ? 0 : 1) + ' ' + units[unit];
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const screenArea = document.querySelector('#screen');
   const heading = document.querySelector('header h1');
@@ -290,7 +313,8 @@ document.addEventListener('DOMContentLoaded', () => {
         window.scrollTo(0, 0);
       }
     }
-    const signature = JSON.stringify(items);
+    const year = new Date().getFullYear();
+    const signature = JSON.stringify([year, items]);
     if (signature === lastList) return;
     lastList = signature;
     const focused = document.activeElement?.dataset.id;
@@ -299,7 +323,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = document.createElement('li');
       const button = entry.cloneNode(true);
       button.dataset.id = item.id;
-      button.querySelector('span').textContent = item.name;
+      button.querySelector('.video-name').textContent = item.name;
+      button.querySelector('.video-meta').textContent =
+        [formatModified(item.mtime, year), formatFileSize(item.size)].filter(Boolean).join(' · ');
       button.onclick = () => selectVideo(item);
       row.append(button);
       fragment.append(row);

@@ -19,7 +19,7 @@ const focus = page=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
 const stored = (page,id)=>page.evaluate(([key,id])=>JSON.parse(localStorage.getItem(key))?.[id]?.seconds,[key,id]);
 
 async function open(page,name=first) {
-  await page.getByRole('button',{name,exact:true}).click();
+  await page.locator('main > ul').getByText(name,{exact:true}).click();
   await page.waitForFunction(()=>{
     const el = document.querySelector('video');
     return el?.readyState >= 2 && el.currentTime > 0 && !el.seeking;

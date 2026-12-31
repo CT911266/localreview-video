@@ -28,8 +28,6 @@ test('视频信息按文件头和版本识别，C1 合并、排队、缓存及�
   variant('兼容.mov','abcd');
   variant('未知.mp4','abcd',true);
   variant('排队.mp4','mp42');
-  const items=await listVideos();
-  const item=name=>items.find(v=>v.name===name);
   const read=({id,version})=>probe(id,version);
   const calls=[];
   let active=0,peak=0;
@@ -42,6 +40,9 @@ test('视频信息按文件头和版本识别，C1 合并、排队、缓存及�
   const children=channel('child_process');
   children.subscribe(watch);
   t.after(()=>children.unsubscribe(watch));
+  const items=await listVideos();
+  assert.equal(calls.length,0);
+  const item=name=>items.find(v=>v.name===name);
   const a=item('原片.mp4'), b=item('兼容.mov'), c=item('未知.mp4'), stale=item('排队.mp4');
   const requests=[read(a),read(a),read(b),read(c),assert.rejects(read(stale),{status:409})];
   variant(stale.name,'qt  ');

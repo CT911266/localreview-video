@@ -184,7 +184,7 @@ async function checkPlaybackPage(page,name,expectedWidth=page.viewportSize().wid
     !h.closest('button,a,[role="button"]') && getComputedStyle(h).cursor!=='pointer' &&
     h.scrollWidth<=h.clientWidth && h.getBoundingClientRect().bottom<=document.querySelector('video').getBoundingClientRect().top));
   assert.ok(await page.locator('main > ul').isHidden());
-  assert.equal(await page.getByRole('button',{name,exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name}).count(),0);
   assert.ok(await page.locator('#empty').isHidden());
   assert.ok(await page.getByRole('button',{name:'返回列表'}).isVisible());
   const title=await heading.boundingBox();
@@ -239,7 +239,7 @@ async function backToList(page,name,listTitle) {
   assert.equal(await page.locator('video').count(),0);
   assert.equal(await page.locator('h1').textContent(),listTitle);
   assert.ok(await page.locator('main > ul').isVisible());
-  assert.equal(await page.evaluate(()=>document.activeElement.textContent),name);
+  assert.equal(await page.evaluate(()=>document.activeElement.querySelector('.video-name').textContent),name);
 }
 
 async function checkSafeArea(page,width,height) {
@@ -372,7 +372,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
     copyFileSync(join(video,'320x180.mp4'),join(video,long));
     utimesSync(join(video,long),new Date(),new Date(Date.now()+50));
     await desktop.getByText(long).waitFor();
-    assert.equal(await desktop.locator('main > ul button').first().innerText(),long);
+    assert.equal(await desktop.locator('main > ul button .video-name').first().innerText(),long);
     const entry=(await (await fetch(root+'api/videos')).json())[0];
     const stream=root+'media/'+entry.id+'/'+entry.version;
     const response=await fetch(stream);
@@ -383,7 +383,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
     await desktop.keyboard.press('Tab');
     assert.ok(await desktop.locator('#theme').evaluate(el=>el===document.activeElement));
     await desktop.keyboard.press('Tab');
-    assert.equal(await desktop.evaluate(()=>document.activeElement.textContent),long);
+    assert.equal(await desktop.evaluate(()=>document.activeElement.querySelector('.video-name').textContent),long);
     assert.equal(await desktop.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'solid');
     await desktop.keyboard.press('Enter');
     await desktop.waitForFunction(()=>document.querySelector('video[controls]')?.currentTime>0);
@@ -399,14 +399,14 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
     assert.ok(await desktop.evaluate(()=>document.querySelector('video')===original &&
       original.paused && Math.abs(original.currentTime-5)<0.05));
     await desktop.locator('#back').click();
-    await desktop.getByRole('button',{name:'180x320.mp4',exact:true}).click();
+    await desktop.locator('main > ul').getByText('180x320.mp4',{exact:true}).click();
     await desktop.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
     await checkDesktopLayout(desktop,'180x320.mp4');
     await desktop.locator('video').evaluate(v=>v.requestFullscreen());
     assert.deepEqual(await desktop.locator('video').boundingBox(),{x:0,y:0,width:1280,height:800});
     await desktop.evaluate(()=>document.exitFullscreen());
     await desktop.locator('#back').click();
-    await desktop.getByRole('button',{name:long,exact:true}).click();
+    await desktop.locator('main > ul').getByText(long,{exact:true}).click();
     await desktop.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
     for(const colorScheme of ['light','dark']) for(const [width,height,os] of [[420,933,'Android'],[440,956,'iPhone']]){
       const p=await browser.newPage({colorScheme,viewport:{width,height},deviceScaleFactor:3,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 ('+os+') AppleWebKit/537.36 Mobile Safari/537.36'});
@@ -430,7 +430,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
       await p.setViewportSize({width:height,height:width});
       await checkLayout(p);
       await p.setViewportSize({width,height});
-      await p.getByRole('button',{name:long,exact:true}).tap();
+      await p.locator('main > ul').getByText(long,{exact:true}).tap();
       await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
       await checkPlaybackPage(p,long);
       await checkBarPress(p,'touch');
@@ -446,7 +446,7 @@ test('双主题、双视口、根地址资源、引导、提示和桌面布局',
       });
       for(const size of sizes){
         const name=size+'.mp4';
-        await p.getByRole('button',{name,exact:true}).tap();
+        await p.locator('main > ul').getByText(name,{exact:true}).tap();
         await p.waitForFunction(()=>document.querySelector('video')?.currentTime>0.2);
         await checkPlaybackPage(p,name);
         const dims=await p.locator('video').boundingBox();

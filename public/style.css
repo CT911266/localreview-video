@@ -181,9 +181,12 @@ main > ul button {
   transition: var(--transition);
   border: 0; background: transparent; color: var(--text-1);
   font-size: 15px; line-height: 1.45; text-align: left;
-  overflow-wrap: anywhere; white-space: pre-wrap;
   cursor: pointer; touch-action: manipulation;
 }
+.video-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.video-name { white-space: pre-wrap; }
+.video-meta { color: var(--text-2); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.video-meta:empty { display: none; }
 @media (hover: hover) {
   main > ul button:hover { background: var(--surface-2); }
   main > ul button:hover svg { color: var(--accent-text); }

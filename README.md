@@ -31,7 +31,6 @@
 
 ![Windows 双栏审片界面](assets/previews/windows-player.png)
 
-预览来自实际界面，文件名和备注已替换为示例文字，地址栏和个人信息已隐去。
 
 ## 使用方法
 

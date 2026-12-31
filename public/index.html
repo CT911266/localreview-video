@@ -67,7 +67,6 @@
             </summary>
             <div class="menu">
               <button id="info">视频信息</button>
-              <button id="restart">从头播放</button>
             </div>
           </details>
         </div>
@@ -156,9 +155,11 @@
         </section>
       </div>
       <dialog id="info-dialog" aria-labelledby="title">
-        <h2 id="title">视频信息</h2>
-        <div id="params" role="status" tabindex="0"></div>
-        <div class="note-actions"><button id="close" autofocus>关闭</button></div>
+        <div class="info-panel">
+          <h2 id="title">视频信息</h2>
+          <div id="params" role="status" tabindex="0"></div>
+          <div class="note-actions"><button id="close" autofocus>关闭</button></div>
+        </div>
       </dialog>
       <dialog id="copy-dialog" aria-labelledby="copy-title">
         <h2 id="copy-title">复制待处理备注</h2>

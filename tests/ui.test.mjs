@@ -20,9 +20,9 @@ async function checkLayout(page) {
       b.offsetHeight>=52 && b.scrollWidth<=b.clientWidth && b.getBoundingClientRect().right<=innerWidth)));
 }
 
-async function checkInfo(page,bottom=0) {
+async function checkInfo(page,{bottom=0,top=0,left=0,right=0}={}) {
   await page.locator('#info').tap();
-  const dialog=page.locator('dialog[open]');
+  const dialog=page.locator('#info-dialog[open] .info-panel');
   await dialog.waitFor();
   assert.ok(await page.locator('.menu').isHidden());
   const params=dialog.locator('#params');
@@ -44,6 +44,41 @@ async function checkInfo(page,bottom=0) {
     return el.scrollWidth<=el.clientWidth && box.top>=0 && box.bottom<=innerHeight-bottom &&
       note.top>=box.top && note.bottom<=close.top && close.height>=44 && close.bottom<=box.bottom;
   },bottom));
+  // 即使浏览器的原生 dialog 默认自动高度会拉伸，也必须让短信息按内容收缩，
+  // 保留左右及上下可见空间，长信息仅正文滚动，关闭区仍然可点。
+  const geometry=await dialog.evaluate(el=>{
+    const params=el.querySelector('#params');
+    const close=el.querySelector('#close');
+    const original=[...params.childNodes];
+    const measure=()=>{
+      const b=el.getBoundingClientRect();
+      const c=close.getBoundingClientRect();
+      const p=params.getBoundingClientRect();
+      return {width:b.width,height:b.height,top:b.top,bottom:b.bottom,left:b.left,right:b.right,
+        closeTop:c.top,closeBottom:c.bottom,contentBottom:p.bottom,scroll:params.scrollHeight>params.clientHeight,
+        viewportWidth:innerWidth,viewportHeight:innerHeight};
+    };
+    try {
+      const normal=measure();
+      params.textContent='短信息';
+      const short=measure();
+      params.textContent='超长信息\n'.repeat(100);
+      const long=measure();
+      params.scrollTop=params.scrollHeight;
+      return {normal,short,long,scrolled:params.scrollTop,after:measure()};
+    } finally { params.replaceChildren(...original); }
+  });
+  const {normal,short,long}=geometry;
+  assert.ok(short.height<210 && short.height<long.height,JSON.stringify(geometry));
+  assert.ok(geometry.scrolled>0 && geometry.after.closeTop===long.closeTop);
+  for (const b of [normal,short,long]) {
+    assert.ok(Math.abs(b.left+b.right-b.viewportWidth-left+right)<2,JSON.stringify(geometry));
+    assert.ok(Math.abs(b.top+b.bottom-b.viewportHeight-top+bottom)<2,JSON.stringify(geometry));
+    assert.ok(b.left>=15 && b.right<=b.viewportWidth-15,JSON.stringify(geometry));
+    assert.ok(b.top>=11 && b.bottom<=b.viewportHeight-bottom-11,JSON.stringify(geometry));
+    assert.ok(b.contentBottom<=b.closeTop && b.closeBottom<=b.bottom,JSON.stringify(geometry));
+  }
+  assert.ok(long.scroll,JSON.stringify(geometry));
 }
 
 async function checkMenu(page) {
@@ -227,7 +262,27 @@ async function checkSafeArea(page,width,height) {
       const box=document.querySelector('.menu').getBoundingClientRect();
       return box.height>=44 && box.top>=0 && box.bottom<=innerHeight-bottom;
     },insets.bottom);
-    await checkInfo(page,insets.bottom);
+    await checkInfo(page,insets);
+    // 模拟工具栏变化和视觉视口平移，保持布局视口不变。
+    const centered=await page.evaluate(({top=0,bottom})=>{
+      const view=visualViewport;
+      const bounds=()=>document.querySelector('.info-panel').getBoundingClientRect();
+      try {
+        Object.defineProperty(view,'height',{value:innerHeight-90,configurable:true});
+        view.dispatchEvent(new Event('resize'));
+        const first=bounds();
+        Object.defineProperty(view,'offsetTop',{value:35,configurable:true});
+        view.dispatchEvent(new Event('scroll'));
+        const next=bounds();
+        return Math.abs(first.top+first.bottom-view.height-top+bottom)<2 &&
+          Math.abs(next.top-first.top-35)<1 && next.bottom<=35+view.height-bottom-11;
+      } finally {
+        delete view.height;
+        delete view.offsetTop;
+        view.dispatchEvent(new Event('resize'));
+      }
+    },insets);
+    assert.ok(centered);
     await page.locator('#close').tap();
     await page.locator('#info-dialog').waitFor({state:'hidden'});
   }

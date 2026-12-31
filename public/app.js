@@ -37,7 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const screenArea = document.querySelector('#screen');
   const heading = document.querySelector('header h1');
   const listTitle = heading.textContent;
-  let player, monitoring, notes, timeline;
+  let player, monitoring, notes;
   const unsaved = document.querySelector('#unsaved');
   const copy = unsaved.querySelector('textarea');
   const confirmation = document.querySelector('#confirm-dialog');
@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const summary = settings.querySelector('summary');
   // 触屏浏览器可能在抬手后才触发 :active。只同步按压外观，保留原生点击和滚动。
-  for (const control of document.querySelectorAll('#back, summary, #skip button, #restart')) {
+  for (const control of document.querySelectorAll('#back, summary, #skip button, #info')) {
     control.addEventListener('pointerdown', event => {
       if (event.isPrimary && event.button === 0) control.classList.add('is-pressed');
     });
@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function dispose() {
     confirmation.close();
     monitoring?.abort();
-    timeline = notes = null;
+    notes = null;
     dialog.close?.();
     dialog.removeAttribute('open');
     settings.open = false;
@@ -194,11 +194,22 @@ document.addEventListener('DOMContentLoaded', () => {
     mount.replaceChildren();
   }
 
-  document.querySelector('#restart').onclick = ()=>{
-    settings.open = false;
-    summary.focus({preventScroll:true});
-    timeline?.seek(0,'restart');
-  };
+  // Safari 工具栏、缩放或主屏幕启动可能改变可见区域，使用布局视口内的实际偏移。
+  function syncInfoViewport() {
+    const view = window.visualViewport;
+    dialog.style.width = (view?.width || window.innerWidth) + 'px';
+    dialog.style.setProperty('--view-height', (view?.height || window.innerHeight) + 'px');
+    dialog.style.left = (view?.offsetLeft || 0) + 'px';
+    dialog.style.top = (view?.offsetTop || 0) + 'px';
+  }
+  for (const type of ['resize', 'scroll']) {
+    window.visualViewport?.addEventListener(type, () => {
+      if (dialog.open) syncInfoViewport();
+    });
+  }
+  window.addEventListener('resize', () => {
+    if (dialog.open) syncInfoViewport();
+  });
 
   function selectVideo(item) {
     // 只有列表页可以选片，重复触发的点击不能重建正在使用的播放器。
@@ -230,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
     on('waiting',()=>{ if (!video.paused) setTone(notice, 'info', '缓冲中…'); });
     video.src = url;
     const announce = reviewFeedback(signal);
-    timeline = reviewTimeline(video,selection,signal,(text,tone)=>announce(text,tone,'seek'));
+    const timeline = reviewTimeline(video,selection,signal,(text,tone)=>announce(text,tone,'seek'));
     notes = reviewNotes(video,selection,signal,timeline,announce,confirmAction);
     params.replaceChildren();
     video.play().catch(error => {
@@ -264,6 +275,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!ok) selection.infoRequested = false;
       });
     }
+    params.scrollTop = 0;
+    syncInfoViewport();
     if (dialog.showModal) dialog.showModal();
     else dialog.open = true;
   };

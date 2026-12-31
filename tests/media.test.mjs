@@ -221,7 +221,7 @@ test('原画、探测、访问控制与 Chrome 播放',async t=>{
     const panel = await p.locator('#params').innerText();
     for (const rate of [source.bitrate,source.total]) assert.ok(panel.includes((rate/1e6).toFixed(3)+' Mbps'));
     assert.equal(await p.locator('#params input,#params select,#params button').count(),0);
-    assert.deepEqual(await p.locator('details button').allTextContents(),['视频信息','从头播放']);
+    assert.deepEqual(await p.locator('details button').allTextContents(),['视频信息']);
     assert.equal(await p.locator('video').getAttribute('src'),path);
     await p.locator('#close').tap();
     assert.equal(await p.getByText('使用原生控件').count(),0);

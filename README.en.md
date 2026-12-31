@@ -13,7 +13,8 @@ Run LocalReview on a Windows PC and play original videos in a phone or desktop b
 - Plays original video files directly with the browser's native player, including seeking and fullscreen playback.
 - Adapts to landscape, portrait, and other video aspect ratios, with light and dark modes. Review notes appear beside the video on wide desktop screens and below it on phones and in smaller windows.
 - Notes sync both ways between phones and computers viewing the same video version. Visible pages update about every four seconds.
-- Runs FFprobe on demand only when you open Settings → Video Information to check the current file version’s container, resolution, codec, and bitrate. Unverified values appear as unknown. Browser support predictions are advisory. Original video playback is still available without FFprobe.
+- Settings contains only Video Information. The dialog stays centered in the visible area. Scroll through longer details without losing sight of the Close button.
+- Runs FFprobe on demand only when you open Video Information to check the current file version’s container, resolution, codec, and bitrate. Unverified values appear as unknown. Browser support predictions are advisory. Original video playback is still available without FFprobe.
 - Start and stop manually. No always-on background service, accounts, cloud services, or database required.
 
 ## Interface preview
@@ -45,7 +46,7 @@ If prompted to select a trusted network adapter, select the current Wi-Fi or Eth
 ## Skip and resume
 
 - Use the buttons below the three-column row to skip back or forward five seconds. Press repeatedly to go farther. A paused video stays paused.
-- Select the same video version again to resume. Use 设置 → 从头播放 (Settings → Start over) to return to the beginning. A finished video starts from the beginning next time.
+- Select the same video version again to resume. Drag the native seek bar to the left edge to return to the beginning. A finished video starts from the beginning next time.
 - Each device, browser, and site address keeps its own progress, up to 100 entries for 30 days. Changing the address, opening a shortcut with separate storage, or clearing or blocking site data can prevent playback from resuming.
 
 ## Review notes
